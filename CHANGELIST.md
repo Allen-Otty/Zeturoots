@@ -59,3 +59,11 @@
 
 ### Deferred
 - Picture-in-picture
+
+## Draft (branch development/production-readiness): Phase 1 database migration
+- `supabase/migrations/20261128_phase1_artists_regions.sql`: NOT YET APPLIED. Needs owner approval.
+- Adds verified artists, credited artist and rights attestation on media, regions (county > region > East Africa > Africa),
+  `discover_media`, genre starter list, settings table (artist share %, play cap), gifts only to verified credited artists,
+  play-count hardening, and stats by credited artist.
+- Tested on a scratch local Postgres with stub tables (re-runnable, regional scoping, gift blocking, self-verify blocked). Not yet run on Supabase.
+- Credentials needed: none. M-Pesa Daraja keys are still required later for live payments.
