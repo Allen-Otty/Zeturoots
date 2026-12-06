@@ -5,7 +5,7 @@
   "scripts": {
     "test": "node admin-catalogue.test.cjs",
     "test:hardening": "node --test production-hardening.test.cjs",
-    "test:payments": "node --test payment-core.test.mjs"
+    "test:payments": "node --test payment-core.test.mjs payment-settlement.test.mjs paystack.test.mjs"
   },
   "devDependencies": {
     "playwright": "^1.49.0"
