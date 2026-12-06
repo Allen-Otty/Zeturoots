@@ -1,0 +1,10 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {verifyPayment,validateIntent} from '../payments/core.mjs';
+const intent={provider:'paystack',reference:'zr_test_reference_123',amountMinor:10000,currency:'KES'};
+const evidence={status:'paid',reference:intent.reference,amountMinor:10000,currency:'KES',transactionId:'provider-123'};
+const adapter=(overrides={})=>({provider:'paystack',verify:async()=>({...evidence,...overrides})});
+test('accepts exact provider evidence',async()=>assert.equal((await verifyPayment(intent,adapter())).transactionId,'provider-123'));
+for(const change of [{status:'pending'},{amountMinor:9999},{currency:'USD'},{reference:'other'},{transactionId:''}]) test('rejects '+JSON.stringify(change),async()=>assert.rejects(verifyPayment(intent,adapter(change))));
+test('rejects mismatched provider',async()=>assert.rejects(verifyPayment(intent,{...adapter(),provider:'pesapal'})));
+test('rejects fractional or negative amounts',()=>{for(const amountMinor of [-1,0,1.5,Infinity])assert.throws(()=>validateIntent({...intent,amountMinor}));});
