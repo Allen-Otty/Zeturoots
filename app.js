@@ -772,12 +772,13 @@ class ZetuRootsApp {
     const token = localStorage.getItem('zr_auth_token') || '';
     const headers = { 'Content-Type': 'application/json' };
     if (token) headers['Authorization'] = `Bearer ${token}`;
-    if (this.currentUser?.id) headers['x-user-id'] = this.currentUser.id;
+    // Never send a client-asserted identity as authorization.
 
     const opts = { method, headers };
     if (body) opts.body = JSON.stringify(body);
 
     const res = await fetch(path, opts);
+    if (!/application\/json/i.test(res.headers.get('content-type') || '')) throw new Error('Service unavailable');
     const data = await res.json();
     if (!res.ok) {
       throw new Error(data.error || `Server responded with status ${res.status}`);
@@ -799,11 +800,11 @@ class ZetuRootsApp {
         this.updateAuthUI();
       }
     } catch (e) {
-      console.log('[Auth] Active session verified from local cache');
-      if (storedUser) {
-        this.currentUser = storedUser;
-        this.updateAuthUI();
-      }
+      console.warn('[Auth] Legacy session could not be verified');
+      this.currentUser = null;
+      localStorage.removeItem('zr_auth_token');
+      localStorage.removeItem('zr_auth_user');
+      this.updateAuthUI();
     }
   }
 
