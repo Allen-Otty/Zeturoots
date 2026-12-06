@@ -83,7 +83,7 @@ create or replace function public.zr_guard_media() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
   if auth.uid() is not null and not public.zr_is_admin() and
-     (new.credited_artist_id is distinct from old.credited_artist_id or new.rights_attested_by is distinct from old.rights_attested_by) then
+     (new.credited_artist_id is distinct from old.credited_artist_id or new.rights_attested_by is distinct from old.rights_attested_by or new.rights_attested_at is distinct from old.rights_attested_at or new.added_by is distinct from old.added_by) then
     raise exception 'not allowed to change artist credit';
   end if;
   return new;
@@ -133,19 +133,55 @@ insert into public.regions (code, name, level, parent_code, country) values
   ('county:kisii','Kisii','county','ke_nyanza','KE'), ('county:nyamira','Nyamira','county','ke_nyanza','KE'),
   ('county:nairobi','Nairobi','county','ke_nairobi','KE')
 on conflict (code) do nothing;
--- REVIEW: remaining counties are added as needed; unlisted counties fall under 'Rest of Kenya'.
+insert into public.regions (code, name, level, parent_code, country) values
+  ('county:mombasa','Mombasa','county','ke_other','KE'),
+  ('county:kwale','Kwale','county','ke_other','KE'),
+  ('county:kilifi','Kilifi','county','ke_other','KE'),
+  ('county:tana river','Tana River','county','ke_other','KE'),
+  ('county:lamu','Lamu','county','ke_other','KE'),
+  ('county:taita-taveta','Taita-Taveta','county','ke_other','KE'),
+  ('county:garissa','Garissa','county','ke_other','KE'),
+  ('county:wajir','Wajir','county','ke_other','KE'),
+  ('county:mandera','Mandera','county','ke_other','KE'),
+  ('county:marsabit','Marsabit','county','ke_other','KE'),
+  ('county:isiolo','Isiolo','county','ke_other','KE'),
+  ('county:meru','Meru','county','ke_other','KE'),
+  ('county:tharaka-nithi','Tharaka-Nithi','county','ke_other','KE'),
+  ('county:embu','Embu','county','ke_other','KE'),
+  ('county:kitui','Kitui','county','ke_other','KE'),
+  ('county:machakos','Machakos','county','ke_other','KE'),
+  ('county:makueni','Makueni','county','ke_other','KE'),
+  ('county:nyandarua','Nyandarua','county','ke_other','KE'),
+  ('county:nyeri','Nyeri','county','ke_other','KE'),
+  ('county:kirinyaga','Kirinyaga','county','ke_other','KE'),
+  ('county:murang''a','Murang''a','county','ke_other','KE'),
+  ('county:kiambu','Kiambu','county','ke_other','KE'),
+  ('county:turkana','Turkana','county','ke_other','KE'),
+  ('county:west pokot','West Pokot','county','ke_other','KE'),
+  ('county:samburu','Samburu','county','ke_other','KE'),
+  ('county:trans nzoia','Trans Nzoia','county','ke_other','KE'),
+  ('county:uasin gishu','Uasin Gishu','county','ke_other','KE'),
+  ('county:elgeyo-marakwet','Elgeyo-Marakwet','county','ke_other','KE'),
+  ('county:nandi','Nandi','county','ke_other','KE'),
+  ('county:baringo','Baringo','county','ke_other','KE'),
+  ('county:laikipia','Laikipia','county','ke_other','KE'),
+  ('county:nakuru','Nakuru','county','ke_other','KE'),
+  ('county:narok','Narok','county','ke_other','KE'),
+  ('county:kajiado','Kajiado','county','ke_other','KE'),
+  ('county:kericho','Kericho','county','ke_other','KE'),
+  ('county:bomet','Bomet','county','ke_other','KE')
+on conflict (code) do nothing;
 
 -- Discovery: media for a region and everything inside it. Active items only.
 create or replace function public.discover_media(p_region text, p_limit int default 30) returns setof public.media_items
 language sql stable set search_path = '' as $$
   with recursive r(code) as (
     select code from public.regions where code = p_region
-    union all select c.code from public.regions c join r on c.parent_code = r.code)
+    union select c.code from public.regions c join r on c.parent_code = r.code)
   select m.* from public.media_items m
   where m.status = 'active' and (
-      exists (select 1 from r where r.code = 'county:' || lower(m.county))
-   or exists (select 1 from r where r.code = lower(m.country))
-   or p_region = 'africa')
+      exists (select 1 from r where r.code = 'county:' || case when lower(trim(m.county)) = 'nairobi city' then 'nairobi' else lower(trim(m.county)) end)
+   or exists (select 1 from r where r.code = lower(m.country)))
   order by m.plays desc, m.created_at desc limit least(greatest(p_limit,1), 100);
 $$;
 
@@ -165,7 +201,7 @@ begin
   if uid is null then raise exception 'sign in required'; end if;
   select * into g from public.gifts where id = p_gift and active;
   select * into m from public.media_items where id = p_media and status = 'active';
-  if g.id is null or m.id is null then raise exception 'gift or track not found'; end if;
+  if g.id is null or m.id is null or g.coins is null or g.coins <= 0 then raise exception 'gift or track not found'; end if;
   if m.credited_artist_id is null or not exists (select 1 from public.profiles where id = m.credited_artist_id and verified_artist) then
     raise exception 'this track has no verified artist yet'; end if;
   if m.credited_artist_id = uid then raise exception 'cannot gift your own track'; end if;
@@ -192,6 +228,7 @@ begin
   if p_session is null or length(p_session) < 8 or length(p_session) > 64 then return; end if;
   if not exists (select 1 from public.media_items where id = p_media and status = 'active') then return; end if;
   if auth.uid() is not null and exists (select 1 from public.media_items where id = p_media and (credited_artist_id = auth.uid() or added_by = auth.uid())) then return; end if;
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('zr-play:' || p_session, 0));
   if exists (select 1 from public.play_events where media_id = p_media and session_key = p_session and created_at > now() - interval '30 minutes') then return; end if;
   select coalesce((select value::int from public.app_settings where key = 'max_plays_per_session_per_day'), 200) into cap;
   if (select count(*) from public.play_events where session_key = p_session and created_at > now() - interval '24 hours') >= cap then return; end if;
