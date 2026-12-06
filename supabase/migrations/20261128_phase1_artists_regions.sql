@@ -63,15 +63,19 @@ alter table public.media_items
 create index if not exists media_items_credited_idx on public.media_items(credited_artist_id);
 create index if not exists media_items_county_idx on public.media_items(county);
 
--- Links an artist adds for themselves are credited to them (attested at insert time).
+-- Do not infer rights from uploader verification.
 create or replace function public.zr_media_defaults() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare p public.profiles;
 begin
-  select * into p from public.profiles where id = new.added_by;
-  if new.credited_artist_id is null and p.id is not null and p.verified_artist then
-    new.credited_artist_id := p.id; new.rights_attested_by := p.id; new.rights_attested_at := now();
+  if auth.uid() is not null and not public.zr_is_admin() then
+    if new.added_by is distinct from auth.uid() then raise exception 'invalid uploader'; end if;
+    if new.credited_artist_id is not null or new.rights_attested_by is not null or new.rights_attested_at is not null then
+      raise exception 'artist credit requires admin review';
+    end if;
   end if;
+  select * into p from public.profiles where id = new.added_by;
+  -- Verification alone is not proof of rights; credit requires explicit admin review.
   if new.country is null and p.id is not null then new.country := p.country; end if;
   return new;
 end $$;
@@ -247,3 +251,8 @@ language sql stable security definer set search_path = '' as $$
     'earned', coalesce((select earned from public.wallets where user_id = auth.uid()), 0),
     'top', coalesce((select json_agg(t) from (select title, plays from public.media_items where credited_artist_id = auth.uid() order by plays desc limit 5) t), '[]'::json));
 $$;
+
+-- Explicit RPC access; trigger helpers are not client RPCs.
+revoke execute on function public.zr_guard_profile(), public.zr_guard_media(), public.zr_media_defaults() from public, anon, authenticated;
+revoke execute on function public.set_artist_verified(uuid,boolean), public.assign_media_artist(uuid,uuid), public.send_gift(text,uuid), public.artist_stats() from public, anon;
+grant execute on function public.set_artist_verified(uuid,boolean), public.assign_media_artist(uuid,uuid), public.send_gift(text,uuid), public.artist_stats() to authenticated;
