@@ -198,11 +198,35 @@ insert into public.genres (id, name) values
 on conflict (id) do nothing;
 
 -- 6. Gifts go to the credited, verified artist only; share comes from settings -------------------
-create or replace function public.send_gift(p_gift text, p_media uuid) returns void
+-- Durable gift receipts, one per sender and request; amounts are in coins.
+create table if not exists public.zr_gift_receipts (
+ sender_id uuid not null references public.profiles(id),
+ request_id uuid not null,
+ media_id uuid not null,
+ gift_id text not null,
+ recipient_id uuid not null references public.profiles(id),
+ coins bigint not null check (coins > 0),
+ artist_share bigint not null check (artist_share >= 0),
+ platform_share bigint not null check (platform_share >= 0),
+ created_at timestamptz not null default now(),
+ primary key(sender_id, request_id),
+ check (coins = artist_share + platform_share)
+);
+alter table public.zr_gift_receipts enable row level security;
+revoke all on public.zr_gift_receipts from public, anon, authenticated;
+drop function if exists public.send_gift(text,uuid);
+create or replace function public.send_gift(p_gift text, p_media uuid, p_request uuid) returns void
 language plpgsql security definer set search_path = '' as $$
-declare uid uuid := auth.uid(); g public.gifts; m public.media_items; bal bigint; share int; pct int;
+declare uid uuid := auth.uid(); g public.gifts; m public.media_items; bal bigint; share bigint; pct int; prior public.zr_gift_receipts;
 begin
   if uid is null then raise exception 'sign in required'; end if;
+  if p_request is null then raise exception 'request ID required'; end if;
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('zr-gift:' || uid::text || ':' || p_request::text, 0));
+  select * into prior from public.zr_gift_receipts where sender_id = uid and request_id = p_request;
+  if found then
+    if prior.gift_id is distinct from p_gift or prior.media_id is distinct from p_media then raise exception 'request ID already used'; end if;
+    return;
+  end if;
   select * into g from public.gifts where id = p_gift and active;
   select * into m from public.media_items where id = p_media and status = 'active';
   if g.id is null or m.id is null or g.coins is null or g.coins <= 0 then raise exception 'gift or track not found'; end if;
@@ -213,7 +237,9 @@ begin
   pct := least(greatest(pct, 0), 100);
   select balance into bal from public.wallets where user_id = uid for update;
   if bal is null or bal < g.coins then raise exception 'not enough coins'; end if;
-  share := (g.coins * pct) / 100;
+  share := (g.coins::bigint * pct) / 100;
+  insert into public.zr_gift_receipts(sender_id,request_id,media_id,gift_id,recipient_id,coins,artist_share,platform_share)
+  values(uid,p_request,m.id,g.id,m.credited_artist_id,g.coins,share,g.coins-share);
   update public.wallets set balance = balance - g.coins, updated_at = now() where user_id = uid;
   insert into public.coin_ledger (user_id,bucket,delta,kind,meta) values (uid,'balance',-g.coins,'gift_sent',jsonb_build_object('gift',g.id,'media',m.id));
   insert into public.wallets (user_id,earned) values (m.credited_artist_id,share)
@@ -254,5 +280,5 @@ $$;
 
 -- Explicit RPC access; trigger helpers are not client RPCs.
 revoke execute on function public.zr_guard_profile(), public.zr_guard_media(), public.zr_media_defaults() from public, anon, authenticated;
-revoke execute on function public.set_artist_verified(uuid,boolean), public.assign_media_artist(uuid,uuid), public.send_gift(text,uuid), public.artist_stats() from public, anon;
-grant execute on function public.set_artist_verified(uuid,boolean), public.assign_media_artist(uuid,uuid), public.send_gift(text,uuid), public.artist_stats() to authenticated;
+revoke execute on function public.set_artist_verified(uuid,boolean), public.assign_media_artist(uuid,uuid), public.send_gift(text,uuid,uuid), public.artist_stats() from public, anon;
+grant execute on function public.set_artist_verified(uuid,boolean), public.assign_media_artist(uuid,uuid), public.send_gift(text,uuid,uuid), public.artist_stats() to authenticated;
