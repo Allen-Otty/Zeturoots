@@ -24,3 +24,15 @@ test('legacy auth never trusts cached identity on failure',()=>{
  assert.ok(!src.includes('Active session verified from local cache'));
  assert.ok(!src.includes("headers['x-user-id']"));
 });
+
+test('gift RPC and client share mandatory request identifier contract',()=>{
+ const sql=read('supabase/migrations/20261128_phase1_artists_regions.sql');
+ const js=read('zr-cloud.js');
+ assert.match(sql,/primary key\(sender_id, request_id\)/);
+ assert.match(sql,/check \(coins = artist_share \+ platform_share\)/);
+ assert.match(sql,/drop function if exists public.send_gift\(text,uuid\)/);
+ assert.match(sql,/p_request uuid/);
+ assert.match(sql,/if found then[\s\S]*?request ID already used[\s\S]*?return;/);
+ assert.match(js,/p_request: pendingGift.request/);
+ assert.match(js,/giftInFlight = true/);
+});
