@@ -53,8 +53,22 @@ begin
  insert into zr_finance.settlements(reference,provider,transaction_id,amount_minor,currency) values(i.reference,i.provider,p_transaction,i.amount_minor,i.currency);
  insert into zr_finance.journal(reference,debit_account,credit_account,amount_minor,currency) values(i.reference,'provider_clearing:'||i.provider,'customer_wallet_liability',i.amount_minor,i.currency);
  insert into public.wallets(user_id,balance) values(i.user_id,i.coins) on conflict(user_id) do update set balance=public.wallets.balance+i.coins,updated_at=now();
- insert into public.coin_ledger(user_id,bucket,delta,kind,meta) values(i.user_id,'balance',i.coins,'funding',jsonb_build_object('reference',i.reference,'provider',i.provider));
+ insert into public.coin_ledger(user_id,bucket,delta,kind,ref,meta) values(i.user_id,'balance',i.coins,'topup','zr-funding:'||i.reference,jsonb_build_object('reference',i.reference,'provider',i.provider));
  return true;
 end $$;
 revoke execute on function public.zr_settle_funding(text,text,text,bigint,text) from public,anon,authenticated;
 grant execute on function public.zr_settle_funding(text,text,text,bigint,text) to service_role;
+
+-- Server-only intent creation; pricing is read from the existing catalogue.
+create function public.zr_create_funding_intent(p_user uuid,p_package text,p_provider text,p_reference text)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare pkg public.coin_packages; i zr_finance.intents;
+begin
+ if p_reference is null or p_reference !~ '^[A-Za-z0-9_-]{16,128}$' then raise exception 'invalid reference'; end if;
+ select * into strict pkg from public.coin_packages where id=p_package and active;
+ insert into zr_finance.intents(reference,user_id,provider,amount_minor,currency,coins)
+ values(p_reference,p_user,p_provider,pkg.price_kes::bigint*100,'KES',pkg.coins) returning * into i;
+ return jsonb_build_object('reference',i.reference,'provider',i.provider,'amountMinor',i.amount_minor,'currency',i.currency);
+end $$;
+revoke execute on function public.zr_create_funding_intent(uuid,text,text,text) from public,anon,authenticated;
+grant execute on function public.zr_create_funding_intent(uuid,text,text,text) to service_role;
