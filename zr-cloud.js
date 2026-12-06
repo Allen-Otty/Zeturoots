@@ -148,13 +148,25 @@
     $('zr-mode').onclick = () => { const m = queue[qi]; userMode = modeFor(m) === 'video' ? 'audio' : 'video'; applySize(m); };
   }
 
+  let giftInFlight = false;
+  let pendingGift = null;
   async function fillGifts() {
     const { data } = await sb.from('gifts').select('id,name,coins,icon').order('coins');
     $('zr-gifts').innerHTML = (data || []).map((g) => `<button data-g="${esc(g.id)}" class="rounded-full bg-ink/[0.07] px-2.5 py-0.5 text-[10px] leading-tight text-ink">${esc(g.icon)}<br>${g.coins}</button>`).join('');
     $('zr-gifts').querySelectorAll('button').forEach((b) => (b.onclick = async () => {
       if (!user) return toast('Sign in to send gifts.');
       const m = queue[qi];
-      const { error } = await sb.rpc('send_gift', { p_gift: b.dataset.g, p_media: m.id });
+      if (!m || !m.id || giftInFlight) return;
+      if (pendingGift && (pendingGift.user !== user.id || pendingGift.media !== m.id || pendingGift.gift !== b.dataset.g)) return toast('Resolve the previous gift before sending another.');
+      if (!pendingGift) pendingGift = { user: user.id, media: m.id, gift: b.dataset.g, request: crypto.randomUUID() };
+      giftInFlight = true;
+      let error;
+      try {
+        const result = await sb.rpc('send_gift', { p_gift: pendingGift.gift, p_media: pendingGift.media, p_request: pendingGift.request });
+        error = result.error;
+        if (!error || (error.code && /^[0-9A-Z]{5}$/.test(error.code))) pendingGift = null;
+      } catch (_) { error = { message: 'Gift status uncertain. Retry the same gift.' }; }
+      finally { giftInFlight = false; }
       toast(error ? (/not enough/.test(error.message) ? 'Not enough coins yet.' : /cannot gift/.test(error.message) ? 'You can\'t gift your own track.' : error.message) : 'Gift sent 🎁');
       loadStats();
     }));
