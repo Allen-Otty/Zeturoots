@@ -11,11 +11,12 @@
   const SUPPORTED = 'YouTube, Spotify, SoundCloud, Audiomack, Mixcloud or Vimeo';
   function parseLink(raw) {
     let x; try { x = new URL(String(raw).trim()); } catch { return null; }
+    if (x.protocol !== 'https:' || x.username || x.password || x.port) return null;
     const h = x.hostname.replace(/^(www|m|open|music)\./, ''), p = x.pathname.replace(/\/+$/, '');
-    if (h === 'youtu.be') return p.length > 1 ? { provider: 'youtube', id: p.slice(1, 12) } : null;
+    if (h === 'youtu.be') return /^\/[A-Za-z0-9_-]{11}$/.test(p) ? { provider: 'youtube', id: p.slice(1) } : null;
     if (h === 'youtube.com') {
-      const v = x.searchParams.get('v'); if (v) return { provider: 'youtube', id: v.slice(0, 11) };
-      const m = p.match(/^\/(shorts|embed|live)\/([\w-]{11})/); return m ? { provider: 'youtube', id: m[2] } : null;
+      const v = x.searchParams.get('v'); if (v) return /^[A-Za-z0-9_-]{11}$/.test(v) ? { provider: 'youtube', id: v } : null;
+      const m = p.match(/^\/(shorts|embed|live)\/([\w-]{11})$/); return m ? { provider: 'youtube', id: m[2] } : null;
     }
     if (h === 'spotify.com') { const m = p.match(/\/(track|album|playlist|episode|show)\/(\w{22})/); return m ? { provider: 'spotify', id: m[1] + '/' + m[2] } : null; }
     if (h === 'soundcloud.com') return /^\/[^/]+\/[^/]+/.test(p) ? { provider: 'soundcloud', id: p.slice(1) } : null;
@@ -28,7 +29,7 @@
     audiomack: 'https://audiomack.com/' + l.id, mixcloud: 'https://www.mixcloud.com' + l.id, vimeo: 'https://vimeo.com/' + l.id }[l.provider]);
   const OEMBED = { youtube: 'https://www.youtube.com/oembed?format=json&url=', spotify: 'https://open.spotify.com/oembed?url=', soundcloud: 'https://soundcloud.com/oembed?format=json&url=',
     mixcloud: 'https://app.mixcloud.com/oembed/?format=json&url=', vimeo: 'https://vimeo.com/api/oembed.json?url=' };
-  const metaCache = {};
+  const metaCache = Object.create(null);
   async function fetchMeta(l) {
     const u = canon(l); if (metaCache[u]) return metaCache[u];
     const out = { title: '', artist: '', thumb: l.provider === 'youtube' ? `https://i.ytimg.com/vi/${l.id}/hqdefault.jpg` : '' };
