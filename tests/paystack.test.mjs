@@ -1,0 +1,15 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createHmac} from 'node:crypto';
+import {createPaystack} from '../payments/paystack.mjs';
+import {verifyPayment} from '../payments/core.mjs';
+const secret='sk_test_fixture';
+const reference='zr_test_reference_123';
+const intent={provider:'paystack',reference,amountMinor:10000,currency:'KES'};
+const adapter=(data)=>createPaystack({secret,fetchImpl:async()=>({ok:true,json:async()=>({status:true,data})})});
+test('rejects live credentials',()=>assert.throws(()=>createPaystack({secret:'sk_live_fixture'})));
+test('authenticates raw webhook bytes',()=>{const a=adapter({});const raw=Buffer.from('{"event":"charge.success"}');const sig=createHmac('sha512',secret).update(raw).digest('hex');assert.equal(a.authenticateWebhook(raw,sig),true);assert.equal(a.authenticateWebhook(Buffer.from('changed'),sig),false);assert.equal(a.authenticateWebhook(raw,'bad'),false);});
+test('initializes trusted checkout',async()=>assert.equal((await adapter({reference,authorization_url:'https://checkout.paystack.com/example'}).initialize(intent,'test@example.com')).reference,reference));
+test('rejects malicious checkout redirect',async()=>assert.rejects(adapter({reference,authorization_url:'https://checkout.paystack.com.evil.example/'}).initialize(intent,'test@example.com')));
+test('verifies matching test transaction',async()=>assert.equal((await verifyPayment(intent,adapter({reference,amount:10000,currency:'KES',status:'success',domain:'test',id:123}))).transactionId,'123'));
+test('rejects live-domain evidence',async()=>assert.rejects(verifyPayment(intent,adapter({reference,amount:10000,currency:'KES',status:'success',domain:'live',id:123}))));
