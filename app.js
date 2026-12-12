@@ -68,177 +68,7 @@ const DIALECTS = [
   "Boni"
 ];
 
-const INITIAL_TRACKS = [
-  {
-    id: 1,
-    title: "Nairobi Nights (VIP Mix)",
-    artist: "Boutross ft. Soundboy ZR",
-    handle: "@boutross_munene",
-    county: "Nairobi City",
-    genre: "Gengetone",
-    dialect: "Sheng",
-    rank: 1,
-    delta: "+2",
-    badge: "gold",
-    plays: "2.8M",
-    likes: 24800,
-    liked: true,
-    duration: "3:45",
-    lyrics: "Nairobi nights hatulali mpaka chee\nMziki ya mtaa inasikika kwa mawe\nShout out Eastlands, shout out South C\nZetuRoots ndio mpango mzima leo...",
-    img: "https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=600&h=600&fit=crop&auto=format",
-    audioSrc: "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=", // Synthesized audio fallback
-    isrc: "KE-ZR1-24-00101",
-    kecoboReg: "NRR-2024-88912"
-  },
-  {
-    id: 2,
-    title: "Kai Wangu (Acoustic Soul)",
-    artist: "Nadia Mukami",
-    handle: "@nadiamukami",
-    county: "Kiambu",
-    genre: "Afro-Fusion",
-    dialect: "Kiswahili",
-    rank: 2,
-    delta: "NEW",
-    badge: "silver",
-    plays: "2.1M",
-    likes: 19400,
-    liked: true,
-    duration: "4:05",
-    lyrics: "Wewe ndiye nguzo yangu maishani\nUpendo wako unanituliza moyoni\nToka Thika hadi Nairobi mjini...",
-    img: "https://images.unsplash.com/photo-1534308143439-3c0e5d430e77?w=600&h=600&fit=crop&auto=format",
-    audioSrc: "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=",
-    isrc: "KE-ZR1-24-00102",
-    kecoboReg: "NRR-2024-77621"
-  },
-  {
-    id: 3,
-    title: "Pwani Yetu (Mombasa Vibe)",
-    artist: "Nyota wa Pwani",
-    handle: "@nyota_pwani",
-    county: "Mombasa",
-    genre: "Taarab",
-    dialect: "Kiswahili",
-    rank: 3,
-    delta: "+1",
-    badge: "bronze",
-    plays: "1.9M",
-    likes: 16200,
-    liked: false,
-    duration: "5:12",
-    lyrics: "Upepo wa bahari unavuma Fort Jesus\nMziki wa mwambao unaleta tabasamu\nTwakaribisha wageni wote pwani...",
-    img: "https://images.unsplash.com/photo-1501612780327-45045538702b?w=600&h=600&fit=crop&auto=format",
-    audioSrc: "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=",
-    isrc: "KE-ZR1-24-00103",
-    kecoboReg: "NRR-2024-55410"
-  },
-  {
-    id: 4,
-    title: "Mwanzo wa Safari",
-    artist: "Achieng Adhiambo",
-    handle: "@achieng_music",
-    county: "Kisumu",
-    genre: "Ohangla",
-    dialect: "Dholuo",
-    rank: 4,
-    delta: "-1",
-    badge: "green",
-    plays: "1.4M",
-    likes: 12900,
-    liked: false,
-    duration: "4:32",
-    lyrics: "Nyathina bi iwinj thum mar Dunga Hill\nOhangla maduong e nam lolwe\nWabiro miyo joma duto mor...",
-    img: "https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?w=600&h=600&fit=crop&auto=format",
-    audioSrc: "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=",
-    isrc: "KE-ZR1-24-00104",
-    kecoboReg: "NRR-2024-44319"
-  },
-  {
-    id: 5,
-    title: "Baraka za Upcountry",
-    artist: "Kiptoo Sings",
-    handle: "@kiptoo_sings",
-    county: "Uasin Gishu",
-    genre: "Kalenjin Folk",
-    dialect: "Kalenjin",
-    rank: 5,
-    delta: "+4",
-    badge: "green",
-    plays: "980K",
-    likes: 9100,
-    liked: false,
-    duration: "3:38",
-    lyrics: "Eldoret championi, mashambani baraka\nChamgei missing wechechu kando...",
-    img: "https://images.unsplash.com/photo-1598387993441-a364f854cfac?w=600&h=600&fit=crop&auto=format",
-    audioSrc: "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=",
-    isrc: "KE-ZR1-24-00105",
-    kecoboReg: "NRR-2024-33211"
-  },
-  {
-    id: 6,
-    title: "Mugithi wa Kiroko",
-    artist: "Waithaka wa Jane",
-    handle: "@waithaka_jane",
-    county: "Murang'a",
-    genre: "Mugithi",
-    dialect: "Kikuyu",
-    rank: 6,
-    delta: "+2",
-    badge: "green",
-    plays: "870K",
-    likes: 8400,
-    liked: false,
-    duration: "6:14",
-    lyrics: "Niwega mwathani tondu wa utugi waku\nKiroko giki turaathana...",
-    img: "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=600&h=600&fit=crop&auto=format",
-    audioSrc: "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=",
-    isrc: "KE-ZR1-24-00106",
-    kecoboReg: "NRR-2024-22199"
-  },
-  {
-    id: 7,
-    title: "Rhumba ya Kakamega",
-    artist: "Ingo All-Stars",
-    handle: "@ingo_allstars",
-    county: "Kakamega",
-    genre: "Benga",
-    dialect: "Luhya",
-    rank: 7,
-    delta: "-2",
-    badge: "green",
-    plays: "790K",
-    likes: 7200,
-    liked: false,
-    duration: "5:00",
-    lyrics: "Muluhya wange mulembe muno\nSololo sukuma mziki ya ingo...",
-    img: "https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=600&h=600&fit=crop&auto=format",
-    audioSrc: "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=",
-    isrc: "KE-ZR1-24-00107",
-    kecoboReg: "NRR-2024-11880"
-  },
-  {
-    id: 8,
-    title: "Machakos Sunset Drill",
-    artist: "Masaku Drillers",
-    handle: "@masaku_drill",
-    county: "Machakos",
-    genre: "Kenyan Drill",
-    dialect: "Kamba",
-    rank: 8,
-    delta: "+5",
-    badge: "green",
-    plays: "650K",
-    likes: 6800,
-    liked: false,
-    duration: "2:58",
-    lyrics: "Kyalo kya wendo, Machakos People's Park\nBass inavuta masaa ya giza...",
-    img: "https://images.unsplash.com/photo-1459749411175-04bf5292ceea?w=600&h=600&fit=crop&auto=format",
-    audioSrc: "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=",
-    isrc: "KE-ZR1-24-00108",
-    kecoboReg: "NRR-2024-00994"
-  }
-];
-
+const INITIAL_TRACKS = [];
 const INITIAL_EVENTS = [
   {
     id: 1,
@@ -1789,30 +1619,7 @@ class ZetuRootsApp {
     this.renderStudioWaveform();
   }
 
-  renderAnalyticsView() {
-    const countyBars = document.getElementById('analytics-county-distribution');
-    if (!countyBars) return;
-
-    const data = [
-      { county: "Nairobi City", pct: 45, listeners: "400.5K" },
-      { county: "Mombasa", pct: 22, listeners: "195.8K" },
-      { county: "Kisumu", pct: 15, listeners: "133.5K" },
-      { county: "Nakuru", pct: 10, listeners: "89.0K" },
-      { county: "Kiambu", pct: 8, listeners: "71.2K" }
-    ];
-
-    countyBars.innerHTML = data.map(d => `
-      <div class="mb-3">
-        <div class="flex justify-between text-xs font-mono mb-1">
-          <span class="text-ink">${d.county}</span>
-          <span class="text-secondary-green">${d.listeners} (${d.pct}%)</span>
-        </div>
-        <div class="w-full h-2 bg-surface-high rounded-full overflow-hidden">
-          <div class="h-full bg-secondary-green rounded-full" style="width: ${d.pct}%"></div>
-        </div>
-      </div>
-    `).join('');
-  }
+  async renderAnalyticsView(){const box=document.getElementById('analytics-county-distribution'),set=(id,v)=>{const el=document.getElementById(id);if(el)el.textContent=v;};if(!box)return;const u=window.ZR&&window.ZR.user?window.ZR.user():null,sb=window.ZR&&window.ZR.sb?window.ZR.sb():null;if(!u||!sb){['analytics-total-plays','analytics-track-count','analytics-gifts','analytics-earned-coins'].forEach(id=>set(id,'—'));box.textContent='Sign in to view your catalogue activity. County-level listener analytics are not available yet.';return;}box.textContent='Loading catalogue activity…';try{const {data,error}=await sb.rpc('artist_stats');if(error)throw error;const s=data||{};set('analytics-total-plays',Number(s.plays||0).toLocaleString('en-KE'));set('analytics-track-count',Number(s.tracks||0).toLocaleString('en-KE'));set('analytics-gifts',Number(s.gifts||0).toLocaleString('en-KE'));set('analytics-earned-coins',Number(s.earned||0).toLocaleString('en-KE'));box.textContent='County-level listener breakdown will appear when verified listener-location analytics are implemented.';}catch(e){console.warn('[Analytics] Could not load artist stats:',e);['analytics-total-plays','analytics-track-count','analytics-gifts','analytics-earned-coins'].forEach(id=>set(id,'Unavailable'));box.textContent='Analytics could not be loaded. No sample figures are displayed.';}}
 
   renderReactionsView() {
     const container = document.getElementById('reactions-list-container');
@@ -2168,7 +1975,7 @@ class ZetuRootsApp {
       const otpCodeInput = document.getElementById('modal-otp-code');
       if (otpCodeInput) otpCodeInput.focus();
 
-      this.showToast(`SMS OTP sent to +${res.phone || phone}. Demo: 254254`);
+      this.showToast(`SMS OTP sent to +${res.phone || phone}. Check your email for the one-time code. `);
 
       let timeLeft = 60;
       const interval = setInterval(() => {
@@ -2195,8 +2002,8 @@ class ZetuRootsApp {
   fillModalDemoOtp() {
     const codeInput = document.getElementById('modal-otp-code');
     if (codeInput) {
-      codeInput.value = '254254';
-      this.showToast('Demo OTP 254254 applied!');
+      codeInput.value = '';
+      this.showToast('Check your email for the one-time code.');
     }
   }
 
@@ -2223,7 +2030,7 @@ class ZetuRootsApp {
       this.navigate('profile');
     } catch (err) {
       console.warn('Modal OTP verify error:', err);
-      this.showLoginError(err.message || 'Invalid verification code. Use demo code 254254.');
+      this.showLoginError(err.message || 'Invalid verification code. Enter the one-time code sent to your email.');
     }
   }
 
@@ -2308,7 +2115,7 @@ class ZetuRootsApp {
       const targetMsg = document.getElementById('forgot-modal-target-msg');
       if (targetMsg) targetMsg.textContent = res.message || `Code sent to ${res.maskedTarget || identifier}`;
 
-      this.showToast(`Reset code dispatched. Demo code: 254254`);
+      this.showToast(`Reset code dispatched. Check your email for the one-time code. `);
     } catch (err) {
       console.warn('Forgot password request error:', err);
       this.showForgotModalError(err.message || 'No registered account found with that email/phone.');
@@ -2323,8 +2130,8 @@ class ZetuRootsApp {
   fillModalDemoResetCode() {
     const input = document.getElementById('forgot-modal-code');
     if (input) {
-      input.value = '254254';
-      this.showToast('Demo reset code 254254 applied!');
+      input.value = '';
+      this.showToast('Open the password reset link sent to your email.');
     }
   }
 
@@ -2412,7 +2219,7 @@ class ZetuRootsApp {
       this.showToast(`Password updated! Welcome back, ${res.user.fullname}. 🇰🇪`);
     } catch (err) {
       console.warn('Reset password error:', err);
-      this.showForgotModalError(err.message || 'Invalid or expired code. Use demo code 254254.');
+      this.showForgotModalError(err.message || 'Invalid or expired code. Enter the one-time code sent to your email.');
     } finally {
       if (btn) {
         btn.disabled = false;
@@ -2556,85 +2363,7 @@ class ZetuRootsApp {
     }
   }
 
-  quickDemoLogin(role) {
-    const demoAccounts = {
-      artist: {
-        id: 'usr_artist_1',
-        fullname: 'Boutross Munene',
-        stageName: 'Boutross',
-        email: 'artist@zeturoots.com',
-        phone: '0712345672',
-        county: 'Nairobi City',
-        role: 'artist',
-        genre: 'Gengetone',
-        dialect: 'Sheng',
-        kecoboReg: 'NRR-2024-88912',
-        avatar: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=120&h=120&fit=crop&auto=format',
-        bio: 'Shrap King • #1 Topper Artist',
-        verified: true,
-        badge: 'gold'
-      },
-      dj: {
-        id: 'usr_dj_1',
-        fullname: 'Lyta Mwangi',
-        djName: 'DJ Lyta',
-        email: 'dj@zeturoots.com',
-        phone: '0712345673',
-        county: 'Nakuru',
-        role: 'dj',
-        mixStyle: 'Street Mixes & Gengetone',
-        avatar: 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=120&h=120&fit=crop&auto=format',
-        bio: 'Official Nakuru street mixtape maestro',
-        verified: true,
-        badge: 'silver'
-      },
-      fan: {
-        id: 'usr_fan_1',
-        fullname: 'Kevin Odhiambo',
-        email: 'fan@zeturoots.com',
-        phone: '0712345671',
-        county: 'Nairobi City',
-        role: 'fan',
-        avatar: 'https://images.unsplash.com/photo-1534308143439-3c0e5d430e77?w=120&h=120&fit=crop&auto=format',
-        bio: 'Nairobi music head & Sheng culture lover',
-        verified: false
-      },
-      label: {
-        id: 'usr_label_1',
-        fullname: 'Kaka Empire Management',
-        labelName: 'Kaka Empire',
-        email: 'label@zeturoots.com',
-        phone: '0712345674',
-        county: 'Nairobi City',
-        role: 'label',
-        businessReg: 'CPR/2021/77881',
-        avatar: 'https://images.unsplash.com/photo-1598387993441-a364f854cfac?w=120&h=120&fit=crop&auto=format',
-        bio: 'Kenya record label & rights management',
-        verified: true
-      },
-      organizer: {
-        id: 'usr_org_1',
-        fullname: 'Carnivore Live Events',
-        orgName: 'Carnivore Grounds Events',
-        email: 'organizer@zeturoots.com',
-        phone: '0712345675',
-        county: 'Nairobi City',
-        role: 'organizer',
-        venues: 'Carnivore Grounds, Nairobi',
-        avatar: 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=120&h=120&fit=crop&auto=format',
-        bio: 'Organizers of Shujaa Fest & live Kenyan concerts',
-        verified: true
-      }
-    };
-
-    const user = demoAccounts[role] || demoAccounts.fan;
-    this.currentUser = user;
-    this.saveLocalStore('zr_auth_user', this.currentUser);
-    this.closeLoginModal();
-    this.updateAuthUI();
-    this.showToast(`Logged in as: ${user.stageName || user.djName || user.fullname} [${role.toUpperCase()}]`);
-    this.navigate('profile');
-  }
+  quickDemoLogin(role){this.openSignupModal(role||'fan');this.showToast('Create a real ZetuRoots account to continue.');}
 
   logout() {
     this.currentUser = null;
@@ -2804,7 +2533,7 @@ class ZetuRootsApp {
         otpCodeInput.focus();
       }
 
-      this.showToast(`SMS OTP sent to +${res.phone || phone}. Demo code: 254254`);
+      this.showToast(`SMS OTP sent to +${res.phone || phone}. Check your email for the one-time code. `);
 
       let timeLeft = 60;
       const interval = setInterval(() => {
@@ -2833,8 +2562,8 @@ class ZetuRootsApp {
   fillDemoOtp() {
     const codeInput = document.getElementById('page-login-otp-code');
     if (codeInput) {
-      codeInput.value = '254254';
-      this.showToast('Demo OTP 254254 applied!');
+      codeInput.value = '';
+      this.showToast('Check your email for the one-time code.');
     }
   }
 
@@ -2860,7 +2589,7 @@ class ZetuRootsApp {
       this.navigate('profile');
     } catch (err) {
       console.warn('OTP verification error:', err);
-      this.showPageLoginError(err.message || 'Invalid OTP code. Use demo code 254254.');
+      this.showPageLoginError(err.message || 'Invalid OTP code. Enter the one-time code sent to your email.');
     }
   }
 
@@ -3127,7 +2856,7 @@ class ZetuRootsApp {
         msgElem.textContent = res.message || `Code sent to ${res.maskedTarget || identifier}`;
       }
 
-      this.showToast(`Reset code sent to ${res.maskedTarget || identifier}. Demo code: 254254`);
+      this.showToast(`Reset code sent to ${res.maskedTarget || identifier}. Check your email for the one-time code. `);
     } catch (err) {
       console.warn('Page forgot password error:', err);
       this.showPageResetError(err.message || 'No account found with that email/phone.');
@@ -3142,8 +2871,8 @@ class ZetuRootsApp {
   fillPageDemoResetCode() {
     const codeInput = document.getElementById('page-reset-code');
     if (codeInput) {
-      codeInput.value = '254254';
-      this.showToast('Demo reset code 254254 applied!');
+      codeInput.value = '';
+      this.showToast('Open the password reset link sent to your email.');
     }
   }
 
@@ -3245,7 +2974,7 @@ class ZetuRootsApp {
       this.showToast(`Password updated! Welcome back, ${res.user.fullname}. 🇰🇪`);
     } catch (err) {
       console.warn('Page reset password error:', err);
-      this.showPageResetError(err.message || 'Invalid or expired code. Use demo code 254254.');
+      this.showPageResetError(err.message || 'Invalid or expired code. Enter the one-time code sent to your email.');
     } finally {
       if (btn) {
         btn.disabled = false;
@@ -3477,50 +3206,7 @@ class ZetuRootsApp {
     if (statusBox) statusBox.classList.add('hidden');
   }
 
-  async submitMpesaPayment() {
-    const phoneInput = document.getElementById('mpesa-phone-input');
-    const phone = phoneInput ? phoneInput.value.trim() : '';
-
-    if (!phone || phone.length < 9) {
-      alert('Please enter a valid Safaricom phone number (e.g. 0712345678 or 254712345678)');
-      return;
-    }
-
-    const statusBox = document.getElementById('mpesa-status-box');
-    const statusText = document.getElementById('mpesa-status-text');
-    if (statusBox) statusBox.classList.remove('hidden');
-    if (statusText) statusText.innerHTML = `Sending STK Push to <b>${phone}</b>... Enter M-Pesa PIN on your phone.`;
-
-    try {
-      const data = await this.apiRequest('/api/mpesa/stkpush', 'POST', {
-        phone,
-        amount: this.currentMpesaAmount || 100,
-        accountReference: 'ZetuRoots',
-        transactionDesc: this.currentMpesaPurpose || 'Premium Pass'
-      });
-
-      if (statusText) {
-        statusText.innerHTML = `
-          <div class="text-secondary-green font-bold flex items-center gap-1.5 justify-center mb-1">
-            <span class="material-symbols-outlined">check_circle</span> Payment Confirmed!
-          </div>
-          <span class="text-[11px] font-mono text-text-muted">Receipt: ${data.receiptNumber || 'QKH' + Math.floor(100000 + Math.random()*900000)} • KES ${this.currentMpesaAmount || 100}.00 Received</span>
-        `;
-      }
-      setTimeout(() => {
-        this.closeMpesaModal();
-        this.showToast('M-Pesa payment successful! Thank you for supporting Kenyan music. 🇰🇪');
-      }, 2000);
-    } catch (err) {
-      console.warn('[M-Pesa] Simulated fallback:', err);
-      setTimeout(() => {
-        this.closeMpesaModal();
-        this.showToast('M-Pesa payment confirmed! 🇰🇪');
-      }, 1500);
-    }
-  }
-
-  // ─── 8. Multi-Tier Concert Ticketing & Digital Pass Wallet ───────────────────
+  async submitMpesaPayment(){const raw=document.getElementById('mpesa-phone-input')?.value||'',digits=raw.replace(/\D/g,''),phone=digits.startsWith('0')?'254'+digits.slice(1):digits;if(!/^254[17]\d{8}$/.test(phone))return alert('Enter a valid Kenyan M-Pesa number, for example 0712345678.');const b=document.getElementById('mpesa-status-box'),m=document.getElementById('mpesa-status-text');if(b)b.classList.remove('hidden');if(m)m.textContent='Requesting a secure M-Pesa checkout…';try{const data=await this.apiRequest('/api/mpesa/stkpush','POST',{phone,amount:this.currentMpesaAmount||100,accountReference:'ZetuRoots',transactionDesc:this.currentMpesaPurpose||'ZetuRoots payment'});const id=data&&(data.checkoutRequestId||data.CheckoutRequestID);if(!id)throw new Error('The payment service did not return a valid checkout reference.');if(m)m.textContent='Checkout request submitted. Payment remains pending until a verified M-Pesa callback confirms it.';this.showToast('M-Pesa prompt requested. Payment is not yet confirmed.');}catch(e){console.warn('[M-Pesa] Checkout unavailable or unverified:',e);if(m)m.textContent='Checkout is unavailable or unverified. No payment has been confirmed.';this.showToast('M-Pesa checkout is not connected yet. No payment was confirmed.');}}
 
   openTicketPurchaseModal(eventId) {
     const ev = this.events.find(e => String(e.id) === String(eventId)) || this.events[0];
@@ -4742,13 +4428,7 @@ class ZetuRootsApp {
     }
   }
 
-  toggleAdFreeDemo() {
-    this.isPremium = !this.isPremium;
-    this.saveLocalStore('zr_is_premium', this.isPremium);
-    this.updatePremiumUI();
-    this.showToast(`Ad-Free VIP Mode: ${this.isPremium ? 'ENABLED (Zero Ads)' : 'DISABLED (Free with Ads)'}`);
-    this.renderNativeSponsoredCard();
-  }
+  toggleAdFreeDemo(){this.showToast('Premium subscriptions will activate after verified checkout is connected.');}
 
   updatePremiumUI() {
     const toggleBtn = document.getElementById('ad-mode-toggle-btn');
@@ -6394,127 +6074,18 @@ class ZetuRootsApp {
   }
 
   // 7. NOTIFICATIONS & ACTIVITY FEED CONTROLLER
-  renderNotificationsView() {
-    const container = document.getElementById('notifications-list-container');
-    if (!container) return;
+  renderNotificationsView(){const c=document.getElementById('notifications-list-container');if(!c)return;const u=window.ZR&&window.ZR.user?window.ZR.user():null;c.innerHTML=u?'<p class="p-6 text-center text-xs text-text-muted">Your verified notifications will appear here. No sample payment or ticket notices are shown.</p>':'<p class="p-5 text-center text-xs text-text-muted">Sign in to view your notifications.</p>';}
 
-    const notifications = [
-      { id: 1, title: 'Royalty Payout Processed', body: 'KES 48,250.00 Daraja B2C royalty disbursement sent to Safaricom M-Pesa.', time: '2 hours ago', icon: 'payments', color: 'text-secondary-green', unread: true },
-      { id: 2, title: 'KECOBO Registration Approved', body: 'ISRC KE-ZR1-26-00142 registered with Kenya Copyright Board for digital collection.', time: 'Yesterday', icon: 'verified', color: 'text-primary-gold', unread: true },
-      { id: 3, title: 'VIP Ticket Pass Confirmed', body: 'Blankets & Wine Nairobi Pass QR issued. Ready for Gatekeeper validation.', time: '3 days ago', icon: 'qr_code_2', color: 'text-cyan-600', unread: false },
-      { id: 4, title: 'New Benga Stream Milestone', body: 'Your curated playlist "Nyanza Roots" surpassed 25,000 monthly listeners.', time: '5 days ago', icon: 'trending_up', color: 'text-amber-600', unread: false }
-    ];
+  markNotificationsRead(){this.showToast('Notification read status will be available when notification delivery is connected.');}
 
-    container.innerHTML = notifications.map(n => `
-      <div class="p-4 rounded-xl ${n.unread ? 'bg-[#FFFFFF] border-primary-gold/40' : 'bg-surface border-surface-border'} border flex items-start gap-3.5 transition-all">
-        <span class="material-symbols-outlined ${n.color} text-2xl shrink-0 mt-0.5">${n.icon}</span>
-        <div class="flex-1">
-          <div class="flex items-center justify-between">
-            <h5 class="font-display font-bold text-sm text-ink">${n.title}</h5>
-            <span class="text-[10px] font-mono text-text-dim">${n.time}</span>
-          </div>
-          <p class="text-xs text-text-muted mt-1 leading-relaxed">${n.body}</p>
-        </div>
-      </div>
-    `).join('');
-  }
+  async renderPayoutsView(){const b=document.getElementById('payout-avail-bal'),p=document.getElementById('payout-phone-input'),u=window.ZR&&window.ZR.user?window.ZR.user():null,sb=window.ZR&&window.ZR.sb?window.ZR.sb():null;this.payoutEarnedCoins=0;if(b)b.textContent='—';if(p&&this.currentUser&&this.currentUser.phone)p.value=this.currentUser.phone;if(!u||!sb){if(b)b.textContent='Sign in required';return;}try{const {data,error}=await sb.from('wallets').select('earned').eq('user_id',u.id).maybeSingle();if(error)throw error;this.payoutEarnedCoins=Number(data&&data.earned||0);if(b)b.textContent=this.payoutEarnedCoins.toLocaleString('en-KE')+' coins';}catch(e){console.warn('[Payouts] Could not load earned balance:',e);if(b)b.textContent='Unavailable';}}
 
-  markNotificationsRead() {
-    const container = document.getElementById('notifications-list-container');
-    if (container) {
-      container.querySelectorAll('.border-primary-gold\/40').forEach(el => {
-        el.classList.remove('bg-[#FFFFFF]', 'border-primary-gold/40');
-        el.classList.add('bg-surface', 'border-surface-border');
-      });
-    }
-    this.showToast('✅ All activity notifications marked as read.');
-  }
+  async initiateMpesaPayout(){const a=document.getElementById('payout-amount-input'),p=document.getElementById('payout-phone-input'),coins=Number(a&&a.value||0),digits=String(p&&p.value||'').replace(/\D/g,''),phone=digits.startsWith('0')?'254'+digits.slice(1):digits,u=window.ZR&&window.ZR.user?window.ZR.user():null,sb=window.ZR&&window.ZR.sb?window.ZR.sb():null;if(!u||!sb)return this.showToast('Sign in before requesting a cash-out.');if(!Number.isSafeInteger(coins)||coins<1000)return this.showToast('The minimum cash-out request is 1,000 earned coins.');if(!/^254[17]\d{8}$/.test(phone))return this.showToast('Enter a valid Kenyan M-Pesa number.');if(coins>Number(this.payoutEarnedCoins||0))return this.showToast('The request exceeds your available earned coins.');if(!window.confirm('Submit a cash-out request for '+coins.toLocaleString('en-KE')+' earned coins to '+phone+'? This records a request for review; it does not send M-Pesa funds immediately.'))return;try{const {data,error}=await sb.rpc('request_cashout',{p_coins:coins,p_phone:phone});if(error)throw error;if(!data)throw new Error('The server did not return a cash-out request reference.');if(a)a.value='';this.showToast('Cash-out request recorded for review. No M-Pesa transfer has been confirmed.');await this.renderPayoutsView();}catch(e){console.warn('[Payouts] Cash-out request failed:',e);this.showToast(e.message||'Cash-out request could not be submitted.');}}
 
-  // 8. ARTIST MONETIZATION & M-PESA PAYOUTS CONTROLLER
-  renderPayoutsView() {
-    const balEl = document.getElementById('payout-avail-bal');
-    const phoneEl = document.getElementById('payout-phone-input');
-    if (balEl) balEl.textContent = 'KES 48,250.00';
-    if (phoneEl && this.user && this.user.phone) {
-      phoneEl.value = this.user.phone;
-    }
-  }
+  initGatekeeperScanner(){const c=document.getElementById('gatekeeper-ticket-code');if(c)c.value='';document.getElementById('gatekeeper-result-box')?.classList.add('hidden');}
 
-  initiateMpesaPayout() {
-    const amountEl = document.getElementById('payout-amount-input');
-    const phoneEl = document.getElementById('payout-phone-input');
-    const amount = Number(amountEl?.value || 0);
-    const phone = phoneEl?.value?.trim() || '0712345678';
+  scanGatekeeperTicket(){const i=document.getElementById('gatekeeper-ticket-code'),code=(i&&i.value||'').trim(),b=document.getElementById('gatekeeper-result-box'),ic=document.getElementById('gatekeeper-result-icon'),t=document.getElementById('gatekeeper-result-title'),d=document.getElementById('gatekeeper-result-details');if(!b)return;b.classList.remove('hidden');b.className='mt-6 p-5 rounded-2xl border border-amber-500/50 bg-amber-100/70 text-center animate-fade-in';if(ic){ic.className='material-symbols-outlined text-4xl text-amber-700 mx-auto mb-2';ic.textContent='warning';}if(t){t.className='font-display font-black text-lg text-ink';t.textContent='LIVE VERIFICATION UNAVAILABLE';}if(d){d.className='text-xs font-mono text-amber-800 mt-1';d.textContent=code?'Ticket '+code+' has not been checked. The ticket-verification service is not connected; do not admit on this result.':'Enter a ticket code. The verification service is not connected; do not admit guests using this screen.';}this.showToast('Ticket not verified. Do not admit based on this screen.');}
 
-    if (amount < 100) {
-      this.showToast('Minimum M-Pesa payout withdrawal is KES 100.00');
-      return;
-    }
-
-    if (amount > 48250) {
-      this.showToast('Requested amount exceeds available balance of KES 48,250.00');
-      return;
-    }
-
-    this.showToast(`💸 Daraja B2C Transfer: KES ${amount.toLocaleString()} initiating to ${phone}...`);
-    setTimeout(() => {
-      this.showToast(`✅ M-Pesa Payout Successful! Ref: QK918X293. Funds sent to ${phone}.`);
-      if (amountEl) amountEl.value = '';
-      const balEl = document.getElementById('payout-avail-bal');
-      if (balEl) balEl.textContent = `KES ${(48250 - amount).toLocaleString()}.00`;
-    }, 1500);
-  }
-
-  // 9. GATEKEEPER DOOR QR TICKET SCANNER CONTROLLER
-  initGatekeeperScanner() {
-    const codeEl = document.getElementById('gatekeeper-ticket-code');
-    if (codeEl) codeEl.value = 'ZR-TKT-9921';
-  }
-
-  scanGatekeeperTicket() {
-    const input = document.getElementById('gatekeeper-ticket-code');
-    const code = (input?.value || 'ZR-TKT-9921').trim().toUpperCase();
-    const box = document.getElementById('gatekeeper-result-box');
-    const icon = document.getElementById('gatekeeper-result-icon');
-    const title = document.getElementById('gatekeeper-result-title');
-    const details = document.getElementById('gatekeeper-result-details');
-
-    if (!box) return;
-
-    box.classList.remove('hidden');
-
-    if (code.includes('ZR') || code.includes('TKT')) {
-      box.className = 'mt-6 p-5 rounded-2xl border border-secondary-green/50 bg-secondary-green/10 text-center animate-fade-in';
-      if (icon) {
-        icon.className = 'material-symbols-outlined text-4xl text-secondary-green mx-auto mb-2';
-        icon.textContent = 'verified';
-      }
-      if (title) {
-        title.className = 'font-display font-black text-lg text-ink';
-        title.textContent = 'VALID TICKET: ADMIT ONE';
-      }
-      if (details) {
-        details.className = 'text-xs font-mono text-secondary-green mt-1';
-        details.textContent = `Pass: VIP GOLD LOUNGE • Code: ${code} • Verified via KECOBO Ticket Ledger`;
-      }
-      this.showToast('🎟️ Ticket Authenticated: Admitted to Live Venue!');
-    } else {
-      box.className = 'mt-6 p-5 rounded-2xl border border-red-500/50 bg-red-500/10 text-center animate-fade-in';
-      if (icon) {
-        icon.className = 'material-symbols-outlined text-4xl text-red-600 mx-auto mb-2';
-        icon.textContent = 'gpp_bad';
-      }
-      if (title) {
-        title.className = 'font-display font-black text-lg text-ink';
-        title.textContent = 'INVALID OR COUNTERFEIT TICKET';
-      }
-      if (details) {
-        details.className = 'text-xs font-mono text-red-600 mt-1';
-        details.textContent = `Code ${code} is not registered in the Daraja event ticketing database.`;
-      }
-      this.showToast('❌ Ticket Rejected: Invalid Entry Pass');
-    }
-  }
 }
 
 // Instantiate global app
