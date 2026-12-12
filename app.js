@@ -616,26 +616,52 @@ class ZetuRootsApp {
     return data;
   }
 
-  async checkAuthSession() {
-    const token = localStorage.getItem('zr_auth_token');
-    const storedUser = this.loadLocalStore('zr_auth_user', null);
-    if (!token && !storedUser) return;
-
-    try {
-      const url = storedUser ? `/api/auth/me?userId=${storedUser.id}` : '/api/auth/me';
-      const data = await this.apiRequest(url);
-      if (data.success && data.user) {
-        this.currentUser = data.user;
-        this.saveLocalStore('zr_auth_user', this.currentUser);
-        this.updateAuthUI();
-      }
-    } catch (e) {
-      console.warn('[Auth] Legacy session could not be verified');
-      this.currentUser = null;
-      localStorage.removeItem('zr_auth_token');
-      localStorage.removeItem('zr_auth_user');
-      this.updateAuthUI();
-    }
+  getSupabaseClient(){return window.ZR&&typeof window.ZR.sb==='function'?window.ZR.sb():null;}
+  normalizeKenyanPhone(v){let d=String(v||'').replace(/\D/g,'');if(d.startsWith('0'))d='254'+d.slice(1);return /^254[17]\d{8}$/.test(d)?d:null;}
+  async syncSupabaseUser(authUser){
+    if(!authUser){this.currentUser=null;this.updateAuthUI();return null;}
+    const sb=this.getSupabaseClient(),meta=authUser.user_metadata||{};let profile=null;
+    if(sb){try{
+      const q=await sb.from('profiles').select('id,display_name,role,county,avatar_url').eq('id',authUser.id).maybeSingle();
+      if(!q.error)profile=q.data||null;
+      // User metadata is never an authorization source. Only copy safe profile display fields.
+      const u={};if(meta.display_name&&(!profile||profile.display_name!==meta.display_name))u.display_name=meta.display_name;
+      if(meta.county&&(!profile||profile.county!==meta.county))u.county=meta.county;
+      if(Object.keys(u).length){const r=await sb.from('profiles').update(u).eq('id',authUser.id).select('id,display_name,role,county,avatar_url').maybeSingle();if(!r.error&&r.data)profile=r.data;}
+    }catch(e){console.warn('[Auth] Profile refresh deferred.');}}
+    const allowed=['fan','artist','dj','label','organizer'],requested=allowed.includes(meta.requested_role)?meta.requested_role:'fan',dbRole=profile&&profile.role||'fan';
+    this.currentUser={id:authUser.id,fullname:profile&&profile.display_name||meta.display_name||(authUser.email||'').split('@')[0]||'ZetuRoots member',email:authUser.email||'',phone:meta.phone||'',county:profile&&profile.county||meta.county||'',role:dbRole,databaseRole:dbRole,requestedRole:requested,stageName:meta.stage_name||'',djName:meta.dj_name||'',labelName:meta.label_name||'',orgName:meta.organizer_name||'',genre:meta.genre||'',dialect:meta.dialect||'',avatar:profile&&profile.avatar_url||'',verified:false};
+    this.updateAuthUI();return this.currentUser;
+  }
+  async createSupabaseAccount(prefix,onError,closeModal){
+    const f=n=>document.getElementById(prefix+n),name=f('fullname')?.value.trim(),email=f('email')?.value.trim().toLowerCase(),phoneValue=f('phone')?.value.trim(),phone=this.normalizeKenyanPhone(phoneValue),county=f('county')?.value||'',password=f('password')?.value,role=f('role-input')?.value||'fan';
+    if(!name||!email||!phoneValue||!password)return onError('Please enter your name, email, phone number and password.');
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return onError('Enter a valid email address.');
+    if(!phone)return onError('Enter a valid Kenyan mobile number, for example 0712345678 or +254712345678.');
+    if(password.length<8)return onError('Use a password with at least 8 characters.');
+    if(!['fan','artist','dj','label','organizer'].includes(role))return onError('Select a valid account type.');
+    const read=id=>document.getElementById(prefix+id)?.value?.trim()||'',meta={display_name:name,phone:'+'+phone,county,requested_role:role};
+    if(role==='artist'){meta.stage_name=read('artist-stagename')||name;meta.genre=read('artist-genre');meta.dialect=read('artist-dialect');meta.kecobo_registration=read('artist-kecobo');}
+    else if(role==='dj'){meta.dj_name=read('dj-name')||('DJ '+name.split(' ')[0]);meta.mix_style=read('dj-style');}
+    else if(role==='label'){meta.label_name=read('label-name')||name;meta.company_registration=read('label-reg');}
+    else if(role==='organizer'){meta.organizer_name=read('org-name')||name;meta.venues=read('org-venues');}
+    const sb=this.getSupabaseClient();if(!sb)return onError('Secure sign-up is still loading. Refresh and try again.');
+    try{const {data,error}=await sb.auth.signUp({email,password,options:{data:meta}});if(error)throw error;
+      if(data&&data.session&&data.user){await this.syncSupabaseUser(data.user);if(closeModal)this.closeSignupModal();this.showToast('Welcome to ZetuRoots, '+name+'. Your account is ready.');this.navigate('profile');}
+      else{if(closeModal)this.closeSignupModal();this.navigate('login');this.showToast('If this address can be registered, a confirmation email will arrive. Confirm it before signing in.');}
+      return true;
+    }catch(e){console.warn('[Auth] Sign-up failed:',e);onError(e.message||'Sign-up could not be completed.');return false;}
+  }
+  async checkAuthSession(){
+    try{localStorage.removeItem('zr_auth_token');localStorage.removeItem('zr_auth_user');}catch(e){}
+    const sb=this.getSupabaseClient();if(!sb)return;
+    try{const {data,error}=await sb.auth.getSession();if(error)throw error;await this.syncSupabaseUser(data.session?data.session.user:null);}
+    catch(e){console.warn('[Auth] Could not restore Supabase session.');await this.syncSupabaseUser(null);}
+  }
+  handlePasswordRecovery(){
+    this.navigate('forgot-password');this.goToPageResetStep(2);
+    const msg=document.getElementById('page-reset-target-msg');if(msg)msg.textContent='Your reset link is verified. Enter a new password below.';
+    this.showToast('Reset link verified. Choose a new password.');
   }
 
   populateAllCountyDropdowns() {
@@ -1946,58 +1972,7 @@ class ZetuRootsApp {
     this.clearLoginError();
   }
 
-  async submitModalOtpRequest() {
-    this.clearLoginError();
-    const phoneInput = document.getElementById('modal-otp-phone');
-    const statusBox = document.getElementById('modal-otp-status');
-    const statusMsg = document.getElementById('modal-otp-status-msg');
-    const sendBtn = document.getElementById('modal-otp-send-btn');
-
-    const phone = phoneInput?.value.trim();
-    if (!phone) {
-      this.showLoginError('Please enter your Safaricom phone number (e.g. 712345678).');
-      return;
-    }
-
-    try {
-      if (sendBtn) {
-        sendBtn.disabled = true;
-        sendBtn.textContent = 'Sending...';
-      }
-
-      const res = await this.apiRequest('/api/auth/otp-request', 'POST', { phone });
-
-      if (statusBox && statusMsg) {
-        statusBox.classList.remove('hidden');
-        statusMsg.textContent = res.message || 'OTP sent via SMS';
-      }
-
-      const otpCodeInput = document.getElementById('modal-otp-code');
-      if (otpCodeInput) otpCodeInput.focus();
-
-      this.showToast(`SMS OTP sent to +${res.phone || phone}. Check your email for the one-time code. `);
-
-      let timeLeft = 60;
-      const interval = setInterval(() => {
-        timeLeft--;
-        if (sendBtn) sendBtn.textContent = `Resend (${timeLeft}s)`;
-        if (timeLeft <= 0) {
-          clearInterval(interval);
-          if (sendBtn) {
-            sendBtn.disabled = false;
-            sendBtn.textContent = 'Send Code';
-          }
-        }
-      }, 1000);
-    } catch (err) {
-      console.warn('Modal OTP request error:', err);
-      this.showLoginError(err.message || 'Failed to dispatch SMS verification code.');
-      if (sendBtn) {
-        sendBtn.disabled = false;
-        sendBtn.textContent = 'Send Code';
-      }
-    }
-  }
+  async submitModalOtpRequest(){this.clearLoginError();const email=document.getElementById('modal-otp-phone')?.value.trim().toLowerCase(),box=document.getElementById('modal-otp-status'),msg=document.getElementById('modal-otp-status-msg'),btn=document.getElementById('modal-otp-send-btn');if(!email||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return this.showLoginError('Enter a valid email address.');const sb=this.getSupabaseClient();if(!sb)return this.showLoginError('Secure sign-in is still loading. Refresh and try again.');try{if(btn){btn.disabled=true;btn.textContent='Sending...';}const {error}=await sb.auth.signInWithOtp({email,options:{shouldCreateUser:false}});if(error)throw error;if(box)box.classList.remove('hidden');if(msg)msg.textContent='If this email belongs to an account, a one-time code will arrive shortly.';document.getElementById('modal-otp-code')?.focus();this.showToast('Check your email for the one-time sign-in code.');}catch(e){console.warn('[Auth] Email OTP request failed:',e);this.showLoginError(e.message||'Could not send the email code.');}finally{if(btn){btn.disabled=false;btn.textContent='Send Code';}}}
 
   fillModalDemoOtp() {
     const codeInput = document.getElementById('modal-otp-code');
@@ -2007,32 +1982,7 @@ class ZetuRootsApp {
     }
   }
 
-  async verifyModalOtp() {
-    this.clearLoginError();
-    const phone = document.getElementById('modal-otp-phone')?.value.trim();
-    const otp = document.getElementById('modal-otp-code')?.value.trim();
-
-    if (!phone || !otp) {
-      this.showLoginError('Please enter both your phone number and 6-digit OTP code.');
-      return;
-    }
-
-    try {
-      const data = await this.apiRequest('/api/auth/otp-verify', 'POST', { phone, otp });
-      this.currentUser = data.user;
-      if (data.token) {
-        localStorage.setItem('zr_auth_token', data.token);
-      }
-      this.saveLocalStore('zr_auth_user', this.currentUser);
-      this.closeLoginModal();
-      this.updateAuthUI();
-      this.showToast(`Karibu ZetuRoots, ${data.user.fullname}! 🇰🇪`);
-      this.navigate('profile');
-    } catch (err) {
-      console.warn('Modal OTP verify error:', err);
-      this.showLoginError(err.message || 'Invalid verification code. Enter the one-time code sent to your email.');
-    }
-  }
+  async verifyModalOtp(){this.clearLoginError();const email=document.getElementById('modal-otp-phone')?.value.trim().toLowerCase(),token=document.getElementById('modal-otp-code')?.value.trim();if(!email||!token)return this.showLoginError('Enter your email address and the 6-digit code.');const sb=this.getSupabaseClient();if(!sb)return this.showLoginError('Secure sign-in is still loading. Refresh and try again.');try{const {data,error}=await sb.auth.verifyOtp({email,token,type:'email'});if(error)throw error;await this.syncSupabaseUser(data.user||(data.session&&data.session.user));this.closeLoginModal();this.showToast('Email verified. Welcome to ZetuRoots.');this.navigate('profile');}catch(e){console.warn('[Auth] Email OTP verification failed:',e);this.showLoginError(e.message||'The code is invalid or expired.');}}
 
   openForgotPasswordModal() {
     this.closeLoginModal();
@@ -2086,46 +2036,7 @@ class ZetuRootsApp {
     }
   }
 
-  async submitModalForgotPasswordRequest() {
-    this.clearForgotModalError();
-    const identInput = document.getElementById('forgot-modal-identifier');
-    const identifier = identInput?.value.trim();
-
-    if (!identifier) {
-      this.showForgotModalError('Please enter your email or Safaricom phone number.');
-      return;
-    }
-
-    const btn = document.getElementById('forgot-modal-step1-btn');
-    try {
-      if (btn) {
-        btn.disabled = true;
-        btn.textContent = 'Sending Code...';
-      }
-
-      const res = await this.apiRequest('/api/auth/forgot-password', 'POST', { identifier });
-
-      const step1 = document.getElementById('forgot-modal-step-1');
-      const step2 = document.getElementById('forgot-modal-step-2');
-      if (step1) step1.classList.add('hidden');
-      if (step2) step2.classList.remove('hidden');
-
-      this.updateModalStepBadges(2);
-
-      const targetMsg = document.getElementById('forgot-modal-target-msg');
-      if (targetMsg) targetMsg.textContent = res.message || `Code sent to ${res.maskedTarget || identifier}`;
-
-      this.showToast(`Reset code dispatched. Check your email for the one-time code. `);
-    } catch (err) {
-      console.warn('Forgot password request error:', err);
-      this.showForgotModalError(err.message || 'No registered account found with that email/phone.');
-    } finally {
-      if (btn) {
-        btn.disabled = false;
-        btn.textContent = 'Send 6-Digit Reset Code';
-      }
-    }
-  }
+  async submitModalForgotPasswordRequest(){this.clearForgotModalError();const email=document.getElementById('forgot-modal-identifier')?.value.trim().toLowerCase();if(!email||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return this.showForgotModalError('Enter the email address associated with your account.');const sb=this.getSupabaseClient();if(!sb)return this.showForgotModalError('Secure password recovery is still loading.');const btn=document.getElementById('forgot-modal-step1-btn');try{if(btn){btn.disabled=true;btn.textContent='Sending link...';}const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:window.location.origin});if(error)throw error;document.getElementById('forgot-modal-step-1')?.classList.add('hidden');document.getElementById('forgot-modal-step-2')?.classList.remove('hidden');this.updateModalStepBadges(2);const m=document.getElementById('forgot-modal-target-msg');if(m)m.textContent='If an account exists for this address, a reset link will arrive. Open it before setting your new password.';const c=document.getElementById('forgot-modal-code');if(c?.closest('div')?.parentElement)c.closest('div').parentElement.classList.add('hidden');this.showToast('Password recovery email requested. Check your inbox.');}catch(e){console.warn('[Auth] Password recovery failed:',e);this.showForgotModalError(e.message||'Could not request a password reset.');}finally{if(btn){btn.disabled=false;btn.textContent='Send Password Reset Link';}}}
 
   fillModalDemoResetCode() {
     const input = document.getElementById('forgot-modal-code');
@@ -2178,55 +2089,7 @@ class ZetuRootsApp {
     }
   }
 
-  async submitModalResetPassword() {
-    this.clearForgotModalError();
-    const identifier = document.getElementById('forgot-modal-identifier')?.value.trim();
-    const code = document.getElementById('forgot-modal-code')?.value.trim();
-    const newPassword = document.getElementById('forgot-modal-password')?.value;
-
-    if (!code || !newPassword) {
-      this.showForgotModalError('Please enter both the 6-digit code and your new password.');
-      return;
-    }
-
-    if (newPassword.length < 6) {
-      this.showForgotModalError('Password must be at least 6 characters long.');
-      return;
-    }
-
-    const btn = document.getElementById('forgot-modal-step2-btn');
-    try {
-      if (btn) {
-        btn.disabled = true;
-        btn.textContent = 'Saving Password...';
-      }
-
-      const res = await this.apiRequest('/api/auth/reset-password', 'POST', { identifier, code, newPassword });
-
-      this.currentUser = res.user;
-      if (res.token) {
-        localStorage.setItem('zr_auth_token', res.token);
-      }
-      this.saveLocalStore('zr_auth_user', this.currentUser);
-      this.updateAuthUI();
-
-      const step2 = document.getElementById('forgot-modal-step-2');
-      const step3 = document.getElementById('forgot-modal-step-3');
-      if (step2) step2.classList.add('hidden');
-      if (step3) step3.classList.remove('hidden');
-
-      this.updateModalStepBadges(3);
-      this.showToast(`Password updated! Welcome back, ${res.user.fullname}. 🇰🇪`);
-    } catch (err) {
-      console.warn('Reset password error:', err);
-      this.showForgotModalError(err.message || 'Invalid or expired code. Enter the one-time code sent to your email.');
-    } finally {
-      if (btn) {
-        btn.disabled = false;
-        btn.textContent = 'Save New Password & Sign In';
-      }
-    }
-  }
+  async submitModalResetPassword(){this.clearForgotModalError();const password=document.getElementById('forgot-modal-password')?.value;if(!password||password.length<8)return this.showForgotModalError('Use a new password with at least 8 characters.');const sb=this.getSupabaseClient();if(!sb)return this.showForgotModalError('Secure password recovery is unavailable.');const btn=document.getElementById('forgot-modal-step2-btn');try{if(btn){btn.disabled=true;btn.textContent='Updating...';}const {data,error}=await sb.auth.updateUser({password});if(error)throw error;await this.syncSupabaseUser(data.user);document.getElementById('forgot-modal-step-2')?.classList.add('hidden');document.getElementById('forgot-modal-step-3')?.classList.remove('hidden');this.updateModalStepBadges(3);this.showToast('Password updated successfully.');}catch(e){console.warn('[Auth] Password update failed:',e);this.showForgotModalError(e.message||'Open the password reset link from your email first.');}finally{if(btn){btn.disabled=false;btn.textContent='Save New Password';}}}
 
   selectRole(role) {
     this.selectedRole = role;
@@ -2274,107 +2137,13 @@ class ZetuRootsApp {
     input.type = input.type === 'password' ? 'text' : 'password';
   }
 
-  async submitRegistration(e) {
-    e.preventDefault();
-    this.clearSignupError();
+  async submitRegistration(e){if(e&&e.preventDefault)e.preventDefault();this.clearSignupError();await this.createSupabaseAccount('reg-',m=>this.showSignupError(m),true);}
 
-    const fullname = document.getElementById('reg-fullname')?.value.trim();
-    const email = document.getElementById('reg-email')?.value.trim();
-    const phone = document.getElementById('reg-phone')?.value.trim();
-    const county = document.getElementById('reg-county')?.value;
-    const password = document.getElementById('reg-password')?.value;
-    const role = document.getElementById('reg-role-input')?.value || 'fan';
-
-    if (!fullname || !email || !phone || !password) {
-      this.showSignupError('Please fill in your name, email, phone number, and password.');
-      return;
-    }
-
-    const payload = {
-      fullname,
-      email,
-      phone,
-      county,
-      password,
-      role
-    };
-
-    if (role === 'artist') {
-      payload.stageName = document.getElementById('reg-artist-stagename')?.value.trim() || fullname;
-      payload.genre = document.getElementById('reg-artist-genre')?.value || 'Gengetone';
-      payload.dialect = document.getElementById('reg-artist-dialect')?.value || 'Sheng';
-      payload.kecoboReg = document.getElementById('reg-artist-kecobo')?.value.trim() || `NRR-2026-${Math.floor(Math.random()*90000)+10000}`;
-    } else if (role === 'dj') {
-      payload.djName = document.getElementById('reg-dj-name')?.value.trim() || `DJ ${fullname.split(' ')[0]}`;
-      payload.mixStyle = document.getElementById('reg-dj-style')?.value.trim() || 'Street Mixes';
-    } else if (role === 'label') {
-      payload.labelName = document.getElementById('reg-label-name')?.value.trim() || fullname;
-      payload.businessReg = document.getElementById('reg-label-reg')?.value.trim() || `CPR/${new Date().getFullYear()}/001`;
-    } else if (role === 'organizer') {
-      payload.orgName = document.getElementById('reg-org-name')?.value.trim() || fullname;
-      payload.venues = document.getElementById('reg-org-venues')?.value.trim() || 'Kenya Nationwide';
-    }
-
-    try {
-      const data = await this.apiRequest('/api/auth/register', 'POST', payload);
-
-      this.currentUser = data.user;
-      if (data.token) {
-        localStorage.setItem('zr_auth_token', data.token);
-      }
-      this.saveLocalStore('zr_auth_user', this.currentUser);
-      this.closeSignupModal();
-      this.updateAuthUI();
-      this.showToast(`Karibu ZetuRoots, ${data.user.fullname}! Registered as ${role.toUpperCase()}. 🇰🇪`);
-      this.navigate('profile');
-    } catch (err) {
-      console.warn('Registration API error:', err);
-      this.showSignupError(err.message || 'Registration failed. Please check your credentials.');
-    }
-  }
-
-  async submitLogin(e) {
-    e.preventDefault();
-    this.clearLoginError();
-
-    const identifier = document.getElementById('login-identifier')?.value.trim();
-    const password = document.getElementById('login-password')?.value;
-
-    if (!identifier || !password) {
-      this.showLoginError('Please enter both your email or phone and password.');
-      return;
-    }
-
-    try {
-      const data = await this.apiRequest('/api/auth/login', 'POST', { identifier, password });
-
-      this.currentUser = data.user;
-      if (data.token) {
-        localStorage.setItem('zr_auth_token', data.token);
-      }
-      this.saveLocalStore('zr_auth_user', this.currentUser);
-      this.closeLoginModal();
-      this.updateAuthUI();
-      this.showToast(`Welcome back, ${data.user.fullname}! 🇰🇪`);
-      this.navigate('profile');
-    } catch (err) {
-      console.warn('Login error:', err);
-      this.showLoginError(err.message || 'Invalid email/phone or password. Please try again.');
-    }
-  }
+  async submitLogin(e){if(e&&e.preventDefault)e.preventDefault();this.clearLoginError();const email=document.getElementById('login-identifier')?.value.trim().toLowerCase(),password=document.getElementById('login-password')?.value;if(!email||!password)return this.showLoginError('Enter your email address and password.');if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return this.showLoginError('Sign in with your registered email address.');const sb=this.getSupabaseClient();if(!sb)return this.showLoginError('Secure sign-in is still loading. Refresh and try again.');try{const {data,error}=await sb.auth.signInWithPassword({email,password});if(error)throw error;await this.syncSupabaseUser(data.user);this.closeLoginModal();this.showToast('Welcome back to ZetuRoots.');this.navigate('profile');}catch(e){console.warn('[Auth] Sign-in failed:',e);this.showLoginError(e.message||'Sign-in failed. Check your email and password.');}}
 
   quickDemoLogin(role){this.openSignupModal(role||'fan');this.showToast('Create a real ZetuRoots account to continue.');}
 
-  logout() {
-    this.currentUser = null;
-    try {
-      localStorage.removeItem('zr_auth_user');
-      localStorage.removeItem('zr_auth_token');
-    } catch (e) {}
-    this.updateAuthUI();
-    this.showToast('Logged out of ZetuRoots.');
-    this.navigate('home');
-  }
+  async logout(){const sb=this.getSupabaseClient();if(!sb)return this.showToast('Secure sign-out is unavailable. Refresh and try again.');try{const {error}=await sb.auth.signOut();if(error)throw error;await this.syncSupabaseUser(null);this.showToast('You have signed out of ZetuRoots.');this.navigate('home');}catch(e){console.warn('[Auth] Sign-out failed:',e);this.showToast('Could not sign out. Please try again.');}}
 
   updateAuthUI() {
     const signinBtn = document.getElementById('header-signin-btn');
@@ -2502,62 +2271,7 @@ class ZetuRootsApp {
     if (box) box.classList.add('hidden');
   }
 
-  async requestPhoneOtp() {
-    this.clearPageLoginError();
-    const phoneInput = document.getElementById('page-login-otp-phone');
-    const statusBox = document.getElementById('page-login-otp-status');
-    const statusMsg = document.getElementById('page-login-otp-status-msg');
-    const reqBtn = document.getElementById('page-login-request-otp-btn');
-
-    const phone = phoneInput?.value.trim();
-    if (!phone) {
-      this.showPageLoginError('Please enter your Safaricom phone number (e.g. 0712345678).');
-      return;
-    }
-
-    try {
-      if (reqBtn) {
-        reqBtn.disabled = true;
-        reqBtn.innerHTML = 'Sending...';
-      }
-
-      const res = await this.apiRequest('/api/auth/otp-request', 'POST', { phone });
-
-      if (statusBox && statusMsg) {
-        statusBox.classList.remove('hidden');
-        statusMsg.textContent = res.message || 'OTP sent via SMS';
-      }
-
-      const otpCodeInput = document.getElementById('page-login-otp-code');
-      if (otpCodeInput) {
-        otpCodeInput.focus();
-      }
-
-      this.showToast(`SMS OTP sent to +${res.phone || phone}. Check your email for the one-time code. `);
-
-      let timeLeft = 60;
-      const interval = setInterval(() => {
-        timeLeft--;
-        if (reqBtn) {
-          reqBtn.innerHTML = `Resend (${timeLeft}s)`;
-        }
-        if (timeLeft <= 0) {
-          clearInterval(interval);
-          if (reqBtn) {
-            reqBtn.disabled = false;
-            reqBtn.innerHTML = 'Send Code';
-          }
-        }
-      }, 1000);
-    } catch (err) {
-      console.warn('OTP request error:', err);
-      this.showPageLoginError(err.message || 'Could not send verification code. Try again.');
-      if (reqBtn) {
-        reqBtn.disabled = false;
-        reqBtn.innerHTML = 'Send Code';
-      }
-    }
-  }
+  async requestPhoneOtp(){this.clearPageLoginError();const email=document.getElementById('page-login-otp-phone')?.value.trim().toLowerCase(),box=document.getElementById('page-login-otp-status'),msg=document.getElementById('page-login-otp-status-msg'),btn=document.getElementById('page-login-request-otp-btn');if(!email||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return this.showPageLoginError('Enter a valid email address.');const sb=this.getSupabaseClient();if(!sb)return this.showPageLoginError('Secure sign-in is still loading. Refresh and try again.');try{if(btn){btn.disabled=true;btn.textContent='Sending...';}const {error}=await sb.auth.signInWithOtp({email,options:{shouldCreateUser:false}});if(error)throw error;if(box)box.classList.remove('hidden');if(msg)msg.textContent='If this email belongs to an account, a one-time code will arrive shortly.';document.getElementById('page-login-otp-code')?.focus();this.showToast('Check your email for the one-time sign-in code.');}catch(e){console.warn('[Auth] Email OTP request failed:',e);this.showPageLoginError(e.message||'Could not send the email code.');}finally{if(btn){btn.disabled=false;btn.textContent='Send Code';}}}
 
   fillDemoOtp() {
     const codeInput = document.getElementById('page-login-otp-code');
@@ -2567,59 +2281,9 @@ class ZetuRootsApp {
     }
   }
 
-  async verifyPhoneOtp() {
-    this.clearPageLoginError();
-    const phone = document.getElementById('page-login-otp-phone')?.value.trim();
-    const otp = document.getElementById('page-login-otp-code')?.value.trim();
+  async verifyPhoneOtp(){this.clearPageLoginError();const email=document.getElementById('page-login-otp-phone')?.value.trim().toLowerCase(),token=document.getElementById('page-login-otp-code')?.value.trim();if(!email||!token)return this.showPageLoginError('Enter your email address and the 6-digit code.');const sb=this.getSupabaseClient();if(!sb)return this.showPageLoginError('Secure sign-in is still loading. Refresh and try again.');try{const {data,error}=await sb.auth.verifyOtp({email,token,type:'email'});if(error)throw error;await this.syncSupabaseUser(data.user||(data.session&&data.session.user));this.showToast('Email verified. Welcome to ZetuRoots.');this.navigate('profile');}catch(e){console.warn('[Auth] Email OTP verification failed:',e);this.showPageLoginError(e.message||'The code is invalid or expired.');}}
 
-    if (!phone || !otp) {
-      this.showPageLoginError('Please enter your phone number and the 6-digit OTP code.');
-      return;
-    }
-
-    try {
-      const data = await this.apiRequest('/api/auth/otp-verify', 'POST', { phone, otp });
-      this.currentUser = data.user;
-      if (data.token) {
-        localStorage.setItem('zr_auth_token', data.token);
-      }
-      this.saveLocalStore('zr_auth_user', this.currentUser);
-      this.updateAuthUI();
-      this.showToast(`Karibu ZetuRoots, ${data.user.fullname}! 🇰🇪`);
-      this.navigate('profile');
-    } catch (err) {
-      console.warn('OTP verification error:', err);
-      this.showPageLoginError(err.message || 'Invalid OTP code. Enter the one-time code sent to your email.');
-    }
-  }
-
-  async submitPageLogin(e) {
-    if (e && e.preventDefault) e.preventDefault();
-    this.clearPageLoginError();
-
-    const identifier = document.getElementById('page-login-identifier')?.value.trim();
-    const password = document.getElementById('page-login-password')?.value;
-
-    if (!identifier || !password) {
-      this.showPageLoginError('Please enter both your email or phone and password.');
-      return;
-    }
-
-    try {
-      const data = await this.apiRequest('/api/auth/login', 'POST', { identifier, password });
-      this.currentUser = data.user;
-      if (data.token) {
-        localStorage.setItem('zr_auth_token', data.token);
-      }
-      this.saveLocalStore('zr_auth_user', this.currentUser);
-      this.updateAuthUI();
-      this.showToast(`Welcome back, ${data.user.fullname}! 🇰🇪`);
-      this.navigate('profile');
-    } catch (err) {
-      console.warn('Login error:', err);
-      this.showPageLoginError(err.message || 'Invalid email/phone or password. Please verify credentials.');
-    }
-  }
+  async submitPageLogin(e){if(e&&e.preventDefault)e.preventDefault();this.clearPageLoginError();const email=document.getElementById('page-login-identifier')?.value.trim().toLowerCase(),password=document.getElementById('page-login-password')?.value;if(!email||!password)return this.showPageLoginError('Enter your email address and password.');if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return this.showPageLoginError('Sign in with your registered email address.');const sb=this.getSupabaseClient();if(!sb)return this.showPageLoginError('Secure sign-in is still loading. Refresh and try again.');try{const {data,error}=await sb.auth.signInWithPassword({email,password});if(error)throw error;await this.syncSupabaseUser(data.user);this.showToast('Welcome back to ZetuRoots.');this.navigate('profile');}catch(e){console.warn('[Auth] Sign-in failed:',e);this.showPageLoginError(e.message||'Sign-in failed. Check your email and password.');}}
 
   selectSignupRole(role) {
     const roleInput = document.getElementById('page-reg-role-input');
@@ -2723,65 +2387,7 @@ class ZetuRootsApp {
     }
   }
 
-  async submitPageRegistration(e) {
-    if (e && e.preventDefault) e.preventDefault();
-    this.clearPageSignupError();
-
-    const fullname = document.getElementById('page-reg-fullname')?.value.trim();
-    const email = document.getElementById('page-reg-email')?.value.trim();
-    const phone = document.getElementById('page-reg-phone')?.value.trim();
-    const county = document.getElementById('page-reg-county')?.value;
-    const password = document.getElementById('page-reg-password')?.value;
-    const role = document.getElementById('page-reg-role-input')?.value || 'fan';
-
-    if (!fullname || !email || !phone || !password) {
-      this.showPageSignupError('Please fill in your legal name, email, phone number, and password.');
-      return;
-    }
-
-    const payload = {
-      fullname,
-      email,
-      phone,
-      county,
-      password,
-      role
-    };
-
-    if (role === 'artist') {
-      payload.stageName = document.getElementById('page-reg-artist-stagename')?.value.trim() || fullname;
-      payload.genre = document.getElementById('page-reg-artist-genre')?.value || 'Gengetone';
-      payload.dialect = document.getElementById('page-reg-artist-dialect')?.value || 'Sheng';
-      payload.kecoboReg = document.getElementById('page-reg-artist-kecobo')?.value.trim() || `NRR-2026-${Math.floor(Math.random()*90000)+10000}`;
-    } else if (role === 'dj') {
-      payload.djName = document.getElementById('page-reg-dj-name')?.value.trim() || `DJ ${fullname.split(' ')[0]}`;
-      payload.mixStyle = document.getElementById('page-reg-dj-style')?.value.trim() || 'Street Mixes';
-    } else if (role === 'label') {
-      payload.labelName = document.getElementById('page-reg-label-name')?.value.trim() || fullname;
-      payload.businessReg = document.getElementById('page-reg-label-reg')?.value.trim() || `CPR/${new Date().getFullYear()}/001`;
-    } else if (role === 'organizer') {
-      payload.orgName = document.getElementById('page-reg-org-name')?.value.trim() || fullname;
-      payload.venues = document.getElementById('page-reg-org-venues')?.value.trim() || 'Carnivore Grounds, Nairobi';
-    }
-
-    try {
-      const data = await this.apiRequest('/api/auth/register', 'POST', payload);
-
-      this.currentUser = data.user;
-      if (data.token) {
-        localStorage.setItem('zr_auth_token', data.token);
-      }
-      this.saveLocalStore('zr_auth_user', this.currentUser);
-      this.updateAuthUI();
-      this.showToast(`Karibu ZetuRoots, ${data.user.fullname}! Registered as ${role.toUpperCase()}. 🇰🇪`);
-      this.navigate('profile');
-    } catch (err) {
-      console.warn('Registration API error:', err);
-      this.showPageSignupError(err.message || 'Registration failed. Please check your credentials.');
-    }
-  }
-
-  // ─── DEDICATED PASSWORD RESET PAGE CONTROLLERS ──────────────────────────────
+  async submitPageRegistration(e){if(e&&e.preventDefault)e.preventDefault();this.clearPageSignupError();await this.createSupabaseAccount('page-reg-',m=>this.showPageSignupError(m),false);}
 
   goToPageResetStep(step) {
     this.clearPageResetError();
@@ -2831,42 +2437,7 @@ class ZetuRootsApp {
     if (box) box.classList.add('hidden');
   }
 
-  async submitPageForgotPassword(e) {
-    if (e && e.preventDefault) e.preventDefault();
-    this.clearPageResetError();
-
-    const identifier = document.getElementById('page-reset-identifier')?.value.trim();
-    if (!identifier) {
-      this.showPageResetError('Please enter your registered email address or Safaricom phone number.');
-      return;
-    }
-
-    const btn = document.getElementById('page-reset-step1-btn');
-    try {
-      if (btn) {
-        btn.disabled = true;
-        btn.textContent = 'Sending Code...';
-      }
-
-      const res = await this.apiRequest('/api/auth/forgot-password', 'POST', { identifier });
-
-      this.goToPageResetStep(2);
-      const msgElem = document.getElementById('page-reset-target-msg');
-      if (msgElem) {
-        msgElem.textContent = res.message || `Code sent to ${res.maskedTarget || identifier}`;
-      }
-
-      this.showToast(`Reset code sent to ${res.maskedTarget || identifier}. Check your email for the one-time code. `);
-    } catch (err) {
-      console.warn('Page forgot password error:', err);
-      this.showPageResetError(err.message || 'No account found with that email/phone.');
-    } finally {
-      if (btn) {
-        btn.disabled = false;
-        btn.textContent = 'Send 6-Digit Reset Code';
-      }
-    }
-  }
+  async submitPageForgotPassword(e){if(e&&e.preventDefault)e.preventDefault();this.clearPageResetError();const email=document.getElementById('page-reset-identifier')?.value.trim().toLowerCase();if(!email||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return this.showPageResetError('Enter the email address associated with your account.');const sb=this.getSupabaseClient();if(!sb)return this.showPageResetError('Secure password recovery is still loading.');const btn=document.getElementById('page-reset-step1-btn');try{if(btn){btn.disabled=true;btn.textContent='Sending link...';}const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:window.location.origin});if(error)throw error;this.goToPageResetStep(2);const m=document.getElementById('page-reset-target-msg');if(m)m.textContent='If an account exists for this address, a reset link will arrive. Open it before setting your new password.';const c=document.getElementById('page-reset-code');if(c?.closest('div')?.parentElement)c.closest('div').parentElement.classList.add('hidden');this.showToast('Password recovery email requested. Check your inbox.');}catch(e){console.warn('[Auth] Password recovery failed:',e);this.showPageResetError(e.message||'Could not request a password reset.');}finally{if(btn){btn.disabled=false;btn.textContent='Send Password Reset Link';}}}
 
   fillPageDemoResetCode() {
     const codeInput = document.getElementById('page-reset-code');
@@ -2936,52 +2507,7 @@ class ZetuRootsApp {
     }
   }
 
-  async submitPageResetPassword(e) {
-    if (e && e.preventDefault) e.preventDefault();
-    this.clearPageResetError();
-
-    const identifier = document.getElementById('page-reset-identifier')?.value.trim();
-    const code = document.getElementById('page-reset-code')?.value.trim();
-    const newPassword = document.getElementById('page-reset-password')?.value;
-
-    if (!code || !newPassword) {
-      this.showPageResetError('Please enter both the 6-digit code and your new password.');
-      return;
-    }
-
-    if (newPassword.length < 6) {
-      this.showPageResetError('Password must be at least 6 characters long.');
-      return;
-    }
-
-    const btn = document.getElementById('page-reset-step2-btn');
-    try {
-      if (btn) {
-        btn.disabled = true;
-        btn.textContent = 'Saving Password...';
-      }
-
-      const res = await this.apiRequest('/api/auth/reset-password', 'POST', { identifier, code, newPassword });
-
-      this.currentUser = res.user;
-      if (res.token) {
-        localStorage.setItem('zr_auth_token', res.token);
-      }
-      this.saveLocalStore('zr_auth_user', this.currentUser);
-      this.updateAuthUI();
-
-      this.goToPageResetStep(3);
-      this.showToast(`Password updated! Welcome back, ${res.user.fullname}. 🇰🇪`);
-    } catch (err) {
-      console.warn('Page reset password error:', err);
-      this.showPageResetError(err.message || 'Invalid or expired code. Enter the one-time code sent to your email.');
-    } finally {
-      if (btn) {
-        btn.disabled = false;
-        btn.textContent = 'Update Password & Sign In';
-      }
-    }
-  }
+  async submitPageResetPassword(e){if(e&&e.preventDefault)e.preventDefault();this.clearPageResetError();const password=document.getElementById('page-reset-password')?.value;if(!password||password.length<8)return this.showPageResetError('Use a new password with at least 8 characters.');const sb=this.getSupabaseClient();if(!sb)return this.showPageResetError('Secure password recovery is unavailable.');const btn=document.getElementById('page-reset-step2-btn');try{if(btn){btn.disabled=true;btn.textContent='Updating...';}const {data,error}=await sb.auth.updateUser({password});if(error)throw error;await this.syncSupabaseUser(data.user);this.goToPageResetStep(3);this.showToast('Password updated successfully.');}catch(e){console.warn('[Auth] Password update failed:',e);this.showPageResetError(e.message||'Open the password reset link from your email first.');}finally{if(btn){btn.disabled=false;btn.textContent='Update Password';}}}
 
   renderQueueDrawer() {
     const container = document.getElementById('full-player-queue-list');

@@ -280,8 +280,8 @@
     sb = supabase.createClient(SB_URL, SB_KEY);
     window.ZR = { sb: () => sb, user: () => user, toast, play: (i, list) => play(i, list), parseLink, canon, fetchMeta, SUPPORTED };
     document.dispatchEvent(new Event('zr:ready'));
-    sb.auth.getSession().then(({ data }) => { user = data.session ? data.session.user : null; mount(); });
-    sb.auth.onAuthStateChange((_e, s) => { user = s ? s.user : null; document.dispatchEvent(new Event('zr:auth')); if ($('zr-auth')) { renderAuth(); loadPlaylists(); loadStats(); } });
+    sb.auth.getSession().then(({ data }) => { user = data.session ? data.session.user : null; mount(); if (window.app && window.app.syncSupabaseUser) window.app.syncSupabaseUser(user); });
+    sb.auth.onAuthStateChange((event, s) => { user = s ? s.user : null; document.dispatchEvent(new Event('zr:auth')); if (window.app && window.app.syncSupabaseUser) setTimeout(() => window.app.syncSupabaseUser(user), 0); if (event === 'PASSWORD_RECOVERY' && window.app && window.app.handlePasswordRecovery) setTimeout(() => window.app.handlePasswordRecovery(), 0); if ($('zr-auth')) { renderAuth(); loadPlaylists(); loadStats(); } });
     if (window.app && app.navigate) { const n = app.navigate.bind(app); app.navigate = (v) => { n(v); if (v === 'studio') setTimeout(mount, 0); }; }
   }
 

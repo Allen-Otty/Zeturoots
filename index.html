@@ -2547,10 +2547,10 @@
             <!-- Tab 1: Password Login Form -->
             <form id="form-login-password" onsubmit="app.submitPageLogin(event)" class="space-y-4">
               <div>
-                <label class="block text-xs font-mono text-on-surface-variant mb-1 font-bold">Email Address or Phone Number *</label>
+                <label class="block text-xs font-mono text-on-surface-variant mb-1 font-bold">Email Address *</label>
                 <div class="input-glow rounded-xl bg-background border border-surface-border flex items-center px-3.5">
                   <span class="material-symbols-outlined text-text-dim text-lg mr-2">person</span>
-                  <input id="page-login-identifier" type="text" placeholder="e.g. 0712345678 or artist@zeturoots.com" required
+                  <input id="page-login-identifier" type="email" placeholder="e.g. 0712345678 or artist@zeturoots.com" required
                          class="w-full bg-transparent border-none py-3 text-xs text-ink placeholder:text-text-dim focus:ring-0"/>
                 </div>
               </div>
@@ -3050,7 +3050,7 @@
                 <label class="block text-xs font-mono text-on-surface-variant mb-1 font-bold">Email Address or Safaricom Phone Number *</label>
                 <div class="input-glow rounded-xl bg-background border border-surface-border flex items-center px-3.5">
                   <span class="material-symbols-outlined text-text-dim text-lg mr-2">contact_mail</span>
-                  <input id="page-reset-identifier" type="text" placeholder="e.g. 0712345672 or artist@zeturoots.com" required
+                  <input id="page-reset-identifier" type="email" placeholder="e.g. 0712345672 or artist@zeturoots.com" required
                          class="w-full bg-transparent border-none py-3 text-xs text-ink placeholder:text-text-dim focus:ring-0"/>
                 </div>
                 <span class="text-[11px] text-text-dim mt-1.5 block font-mono">A 6-digit verification code will be dispatched via SMS or email immediately.</span>
@@ -4127,10 +4127,10 @@
       <!-- Modal Password Login Form -->
       <form id="modal-form-password" onsubmit="app.submitLogin(event)" class="space-y-3.5">
         <div>
-          <label class="block text-[11px] font-mono text-on-surface-variant mb-1">Email or Phone Number *</label>
+          <label class="block text-[11px] font-mono text-on-surface-variant mb-1">Email Address *</label>
           <div class="input-glow rounded-lg bg-surface border border-surface-border flex items-center px-3">
             <span class="material-symbols-outlined text-text-dim text-lg mr-2">person</span>
-            <input id="login-identifier" type="text" placeholder="e.g. 0712345678 or artist@zeturoots.com" required
+            <input id="login-identifier" type="email" placeholder="e.g. 0712345678 or artist@zeturoots.com" required
                    class="w-full bg-transparent border-none py-2.5 text-xs text-ink placeholder:text-text-dim focus:ring-0"/>
           </div>
         </div>
@@ -4266,7 +4266,7 @@
           <label class="block text-[11px] font-mono text-on-surface-variant mb-1 font-bold">Email or Safaricom Phone Number *</label>
           <div class="input-glow rounded-lg bg-surface border border-surface-border flex items-center px-3">
             <span class="material-symbols-outlined text-text-dim text-lg mr-2">mail</span>
-            <input id="forgot-modal-identifier" type="text" placeholder="e.g. 0712345672 or artist@zeturoots.com" required
+            <input id="forgot-modal-identifier" type="email" placeholder="e.g. 0712345672 or artist@zeturoots.com" required
                    class="w-full bg-transparent border-none py-2.5 text-xs text-ink placeholder:text-text-dim focus:ring-0"/>
           </div>
           <span class="text-[10px] text-text-dim mt-1 block">A 6-digit verification code will be dispatched immediately.</span>
