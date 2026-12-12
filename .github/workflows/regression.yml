@@ -1,7 +1,7 @@
 name: Regression checks
 on:
   push:
-    branches: [feature/zeturoots-production-hardening]
+    branches: [main, feature/zeturoots-production-hardening]
   pull_request:
     branches: [main]
 permissions:
