@@ -1035,54 +1035,62 @@ img.zr-img-fallback {
 [class$="from-amber-700"]
 { --ink-rgb: 255 255 255; }
 
-/* Mobile dock contract: reserve separate, non-overlapping touch regions.
-   Explicit dimensions also hold when the remote icon font cannot load. */
+
+/* One dock owns the player and navigation geometry. Fixed descendants and
+   backdrop-filter layers no longer compete for mobile touch hit testing. */
+#zr-bottom-dock {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 100vw;
+  isolation: isolate;
+}
+#zr-bottom-dock > #mini-player,
+#zr-bottom-dock > .bottom-nav-bar {
+  position: relative !important;
+  inset: auto !important;
+  transform: none;
+  transition: none;
+  flex-shrink: 0;
+  width: 100%;
+  overflow: hidden;
+  z-index: auto;
+}
 @media (max-width: 1023px) {
-  :root { --zr-nav-height: 64px; --zr-player-height: 60px; }
-  body > nav.bottom-nav-bar {
-    position: fixed !important;
-    inset: auto 0 0 0 !important;
-    z-index: 55 !important;
+  :root { --zr-nav-height: 64px; --zr-player-height: 60px; --blur: none; }
+  /* Keep solid surfaces on low-memory mobile renderers. */
+  body, body * { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  body::before { position: absolute; background: #F6F2E8; }
+  #zr-bottom-dock { background: #fffaf0; }
+  #zr-bottom-dock > .bottom-nav-bar {
     display: grid !important;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    height: calc(var(--zr-nav-height) + env(safe-area-inset-bottom, 0px)) !important;
-    padding: 0 0 env(safe-area-inset-bottom, 0px);
+    grid-template-columns: repeat(5,minmax(0,1fr));
+    height: calc(var(--zr-nav-height) + env(safe-area-inset-bottom,0px));
+    padding: 0 0 env(safe-area-inset-bottom,0px);
     align-items: stretch;
-    overflow: hidden;
-    pointer-events: auto;
-    transform: none;
+    background: #fffaf0;
   }
-  body > nav.bottom-nav-bar > .nav-tab-btn {
-    width: 100%;
-    min-width: 0;
-    height: var(--zr-nav-height);
-    min-height: 44px;
-    padding: 4px 2px;
-    overflow: hidden;
-    touch-action: manipulation;
+  #zr-bottom-dock .nav-tab-btn {
+    width: 100%; min-width: 0; height: var(--zr-nav-height);
+    padding: 4px 2px; overflow: hidden; touch-action: manipulation;
   }
-  body > nav.bottom-nav-bar > .nav-tab-btn > .material-symbols-outlined {
-    display: block;
-    max-width: 100%;
-    height: 26px;
-    line-height: 26px;
-    overflow: hidden;
-    white-space: nowrap;
+  #zr-bottom-dock .nav-tab-btn > .material-symbols-outlined {
+    display: block; max-width: 100%; height: 26px; line-height: 26px;
+    overflow: hidden; white-space: nowrap;
   }
-  body > #mini-player {
-    position: fixed !important;
-    inset: auto 0 calc(var(--zr-nav-height) + env(safe-area-inset-bottom, 0px)) 0 !important;
-    height: var(--zr-player-height);
-    z-index: 45;
-    overflow: hidden;
-    gap: 6px;
-    transform: none;
-  }
+  #zr-bottom-dock > #mini-player { height: var(--zr-player-height); gap: 6px; background: #fffaf0; }
   #mini-player > .zr-mini-info { flex: 1 1 0; min-width: 0; max-width: none; }
   #mini-player > .zr-mini-wave { display: none; }
   #mini-player > .zr-mini-controls { flex: 0 0 auto; }
   #mini-player > .zr-mini-controls > button { min-width: 44px; min-height: 44px; touch-action: manipulation; }
   #mini-player > .zr-mini-controls > button > span { max-width: 100%; overflow: hidden; white-space: nowrap; }
-  .content-safe-bottom { padding-bottom: calc(var(--zr-nav-height) + var(--zr-player-height) + 20px + env(safe-area-inset-bottom, 0px)); }
-  html { scroll-padding-bottom: calc(var(--zr-nav-height) + var(--zr-player-height) + env(safe-area-inset-bottom, 0px)); }
+  .content-safe-bottom { padding-bottom: calc(var(--zr-nav-height) + var(--zr-player-height) + 20px + env(safe-area-inset-bottom,0px)); }
+  html { scroll-padding-bottom: 0; }
+  .zr-skeleton, .waveform-bar.playing, .spin-vinyl { animation: none; }
+}
+@media (min-width: 1024px) {
+  #zr-bottom-dock > .bottom-nav-bar { display: none !important; }
 }

@@ -3183,7 +3183,8 @@
   </div>
 
   <!-- ════════════════════ DOCKED MINI AUDIO PLAYER (From Wireframe Sketch) ════════════════════ -->
-  <aside id="mini-player" class="mini-player-dock px-3 sm:px-4 lg:px-6 py-2 flex items-center justify-between cursor-pointer select-none">
+  <div id="zr-bottom-dock">
+<aside id="mini-player" class="mini-player-dock px-3 sm:px-4 lg:px-6 py-2 flex items-center justify-between cursor-pointer select-none">
     <!-- Progress Bar (Thin top line on mobile) -->
     <div class="absolute top-0 left-0 right-0 h-[2px] bg-surface-variant">
       <div id="mini-player-progress" class="h-full bg-secondary-green" style="width: 0%"></div>
@@ -3255,6 +3256,29 @@
       </button>
     </div>
   </aside>
+<nav class="bottom-nav-bar lg:hidden">
+    <button class="nav-tab-btn active" data-view="home" onclick="app.navigate('home')">
+      <span class="material-symbols-outlined text-2xl">home</span>
+      <span class="font-display font-bold text-[10px] tracking-wider mt-0.5">HOME</span>
+    </button>
+    <button class="nav-tab-btn" data-view="explore" onclick="app.navigate('explore')">
+      <span class="material-symbols-outlined text-2xl">explore</span>
+      <span class="font-display font-bold text-[10px] tracking-wider mt-0.5">Explore</span>
+    </button>
+    <button class="nav-tab-btn" data-view="channels" onclick="app.navigate('channels')">
+      <span class="material-symbols-outlined text-2xl">play_circle</span>
+      <span class="font-display font-bold text-[10px] tracking-wider mt-0.5">Channels</span>
+    </button>
+    <button class="nav-tab-btn" data-view="about" onclick="app.navigate('about')">
+      <span class="material-symbols-outlined text-2xl">info</span>
+      <span class="font-display font-bold text-[10px] tracking-wider mt-0.5">About us</span>
+    </button>
+    <button class="nav-tab-btn" data-view="library" onclick="app.navigate('library')">
+      <span class="material-symbols-outlined text-2xl">library_music</span>
+      <span class="font-display font-bold text-[10px] tracking-wider mt-0.5">Library</span>
+    </button>
+  </nav>
+</div>
 
   <!-- ════════════════ FULLSCREEN MOBILE PLAYER SHEET ════════════════ -->
   <div id="player-fullscreen-sheet" class="player-fullscreen-sheet">
@@ -3383,28 +3407,7 @@
   </div>
 
   <!-- ════════════════ MOBILE BOTTOM NAVIGATION BAR ════════════════ -->
-  <nav class="bottom-nav-bar lg:hidden">
-    <button class="nav-tab-btn active" data-view="home" onclick="app.navigate('home')">
-      <span class="material-symbols-outlined text-2xl">home</span>
-      <span class="font-display font-bold text-[10px] tracking-wider mt-0.5">HOME</span>
-    </button>
-    <button class="nav-tab-btn" data-view="explore" onclick="app.navigate('explore')">
-      <span class="material-symbols-outlined text-2xl">explore</span>
-      <span class="font-display font-bold text-[10px] tracking-wider mt-0.5">Explore</span>
-    </button>
-    <button class="nav-tab-btn" data-view="channels" onclick="app.navigate('channels')">
-      <span class="material-symbols-outlined text-2xl">play_circle</span>
-      <span class="font-display font-bold text-[10px] tracking-wider mt-0.5">Channels</span>
-    </button>
-    <button class="nav-tab-btn" data-view="about" onclick="app.navigate('about')">
-      <span class="material-symbols-outlined text-2xl">info</span>
-      <span class="font-display font-bold text-[10px] tracking-wider mt-0.5">About us</span>
-    </button>
-    <button class="nav-tab-btn" data-view="library" onclick="app.navigate('library')">
-      <span class="material-symbols-outlined text-2xl">library_music</span>
-      <span class="font-display font-bold text-[10px] tracking-wider mt-0.5">Library</span>
-    </button>
-  </nav>
+  
 
 
   <!-- ════════════════ LIPA NA M-PESA MODAL ════════════════ -->

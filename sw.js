@@ -1,5 +1,5 @@
 // ZetuRoots PWA Service Worker v1.16.0
-const CACHE_NAME = 'zeturoots-v1.19.0';
+const CACHE_NAME = 'zeturoots-v1.20.0';
 const STATIC_ASSETS = [
   './',
   './index.html',

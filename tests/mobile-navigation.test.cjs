@@ -22,13 +22,18 @@ const mime = {'.html':'text/html','.js':'application/javascript','.css':'text/cs
     const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block'});
     const errors=[];
     page.on('pageerror',e=>errors.push(e.message));
+    page.on('crash',()=>errors.push('Browser renderer crashed'));
     await page.route('**/*',r=>r.request().url().startsWith(origin)?r.continue():r.abort());
     await page.goto(origin);
     await page.waitForFunction(()=>!!window.app);
     assert.equal(await page.evaluate(()=>window.app.tracks.length),0);
     assert.equal(await page.evaluate(()=>window.app.currentView),'home');
     const go=async view=>{
-      await page.locator('button.nav-tab-btn[data-view="'+view+'"]').click();
+      const button=page.locator('button.nav-tab-btn[data-view="'+view+'"]');
+      // Use a physical touchscreen tap at the verified visible target, as on Android.
+      const target=await button.evaluate(b=>{const r=b.getBoundingClientRect();const x=r.left+r.width/2,y=r.top+r.height/2;return {x,y,hit:b.contains(document.elementFromPoint(x,y))};});
+      assert.ok(target.hit,'Navigation target obstructed: '+view+' '+JSON.stringify(target));
+      await page.touchscreen.tap(target.x,target.y);
       await page.waitForFunction(v=>window.app.currentView===v,view);
       assert.equal(await page.locator('#view-'+view).evaluate(e=>e.classList.contains('hidden')),false);
     };
@@ -45,7 +50,11 @@ const mime = {'.html':'text/html','.js':'application/javascript','.css':'text/cs
       assert.ok(Math.abs(geometry.navBottom-geometry.viewport)<=1,JSON.stringify(geometry));
       assert.ok(geometry.hits.every(Boolean),JSON.stringify(geometry));
       await go('explore');
+      await go('channels');
+      await go('about');
+      await go('library');
       await go('home');
+      console.log('PASS mobile touch targets at '+width+'px');
     }
     await page.setViewportSize({width:390,height:844});
     await go('explore');
