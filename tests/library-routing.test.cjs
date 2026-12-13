@@ -20,3 +20,21 @@ test('track resolution reads only active catalogue records',async()=>{const db=m
 test('private or missing playlist does not fetch tracks',async()=>{const db=mock(()=>({data:null}));assert.equal(await readPlaylist(db,id),null);assert.equal(db.calls.length,1);});
 test('playlist playback excludes unpublished or invisible entries',async()=>{const db=mock(t=>t==='playlists'?{data:{id}}:{data:[{media_items:{id,status:'active'}},{media_items:{status:'blocked'}},{media_items:null}]});assert.deepEqual((await readPlaylist(db,id)).tracks,[{id,status:'active'}]);});
 test('database errors do not look like empty results',async()=>{const db=mock(()=>({error:Error('offline')}));await assert.rejects(readTrack(db,id),/offline/);await assert.rejects(readPlaylist(db,id),/offline/);});
+
+test('application scripts compile and library routes load before the application',()=>{
+  const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+  const root=path.join(__dirname,'..');
+  for(const name of ['app.js','zr-library.js','zr-cloud.js','zr-browse.js','sw.js'])
+    assert.doesNotThrow(()=>new vm.Script(fs.readFileSync(path.join(root,name),'utf8'),{filename:name}));
+  const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
+  assert.ok(html.indexOf('src="zr-library.js"')>=0 && html.indexOf('src="zr-library.js"')<html.indexOf('src="app.js"'));
+  assert.match(html,/id="view-shared-detail"/);
+  assert.match(html,/property="og:url" content="https:\/\/www\.zeturoots\.com\/"/);
+});
+test('legacy artist navigation does not generate synthetic profile metrics',()=>{
+  const fs=require('node:fs'),path=require('node:path');
+  const app=fs.readFileSync(path.join(__dirname,'..','app.js'),'utf8');
+  const method=app.slice(app.indexOf('  async openArtistProfile('),app.indexOf('  renderArtistProfile('));
+  assert.match(method,/ZRLibrary\.openArtist/);
+  assert.doesNotMatch(method,/monthlyListeners|followersCount|certified|\/api\/artists/);
+});

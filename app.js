@@ -3975,48 +3975,7 @@ class ZetuRootsApp {
   // ─── ARTIST PROFILE & TIP JAR CONTROLLERS ────────────────────────────────
   async openArtistProfile(artistIdOrName) {
     if (!artistIdOrName) return;
-    this.navigate('artist-profile');
-    try {
-      let cleanId = artistIdOrName;
-      if (typeof artistIdOrName === 'string' && !artistIdOrName.startsWith('usr_') && !artistIdOrName.startsWith('artist_')) {
-        cleanId = 'artist_' + artistIdOrName.toLowerCase().replace(/[^a-z0-9]/g, '_');
-      }
-
-      let res;
-      try {
-        res = await this.apiRequest(`/api/artists/${encodeURIComponent(cleanId)}`);
-      } catch (e) {
-        res = await this.apiRequest(`/api/artists/${encodeURIComponent(artistIdOrName)}`);
-      }
-
-      if (res && res.success) {
-        this.currentArtistData = res;
-        this.renderArtistProfile(res);
-      }
-    } catch (err) {
-      console.warn('[ZetuRoots] Error loading artist profile:', err);
-      const localTrack = this.tracks.find(t => t.artist && t.artist.toLowerCase() === String(artistIdOrName).toLowerCase());
-      const artistObj = {
-        name: artistIdOrName,
-        county: localTrack ? localTrack.county : 'Nairobi City',
-        genre: localTrack ? localTrack.genre : 'Gengetone',
-        dialect: localTrack ? localTrack.dialect : 'Sheng',
-        kecoboReg: localTrack ? localTrack.kecoboReg : 'NRR-2026-88912',
-        avatar: localTrack ? localTrack.img : 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=600&h=600&fit=crop&auto=format',
-        bio: `Authentic Kenyan recording artist certified on ZetuRoots.`,
-        monthlyListeners: 185000,
-        followersCount: 42000
-      };
-      const artistTracks = this.tracks.filter(t => t.artist && t.artist.toLowerCase() === String(artistIdOrName).toLowerCase());
-      this.currentArtistData = {
-        artist: artistObj,
-        topTracks: artistTracks.slice(0, 5),
-        discography: { all: artistTracks, singles: artistTracks, mixtapes: [] },
-        events: this.events.slice(0, 2),
-        fansAlsoLike: []
-      };
-      this.renderArtistProfile(this.currentArtistData);
-    }
+    return window.ZRLibrary.openArtist(artistIdOrName);
   }
 
   renderArtistProfile(data) {

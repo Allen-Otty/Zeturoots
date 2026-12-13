@@ -151,7 +151,22 @@
         if(tracks.error)throw tracks.error;if(!active(token))return;
         root.replaceChildren(el('h1',a.data.display_name,'font-display font-black text-2xl text-ink'),el('p','Catalogue contributor · '+(a.data.county||'County not specified'),'text-sm text-text-muted'),btn('Share profile',()=>share('artist',route.id,a.data.display_name)));
         root.append(el('p','Published links attributed to this contributor; not proof of artist identity or ownership.','text-xs text-text-muted'));
+        const u=user();
+        if(!u||u.id!==route.id){
+          const follow=btn('Follow',async()=>{
+            const me=user();if(!me)return signIn();
+            follow.disabled=true;
+            try{
+              const {error}=await client().from('follows').insert({follower_id:me.id,followee_id:route.id});
+              if(error&&error.code!=='23505')throw error;
+              toast(error?'Already following.':'Following contributor.');
+              follow.textContent='Following';
+            }catch{toast('Could not follow this contributor.');follow.disabled=false;}
+          });
+          root.append(follow,btn('Message',()=>{if(!user())return signIn();if(Z().startDm)return Z().startDm(route.id).catch(()=>toast('Could not open messaging.'));toast('Messaging is unavailable.');}));
+        }
         trackRows(root,tracks.data||[]);
+        if(!(tracks.data||[]).length)root.append(el('p','No published tracks.','text-sm text-text-muted'));
       }else if(route.kind==='playlist'){
         const result=await readPlaylist(client(),route.id);if(!active(token))return;
         if(!result)return boxMessage(root,'This playlist is private, unavailable or no longer exists.');
@@ -201,6 +216,17 @@
       actions.replaceChildren(btn('Share',()=>share('track',currentMedia.id,currentMedia.title)),btn('Save to playlist',()=>choosePlaylist(currentMedia)),btn('Track details',()=>window.app.navigate('track-'+currentMedia.id)));
     });
   }
-  window.ZRLibrary={parseRoute,shareUrl,share,refresh,choosePlaylist};
+  async function openArtist(value){
+    if(UUID.test(String(value)))return window.app.navigate('artist-'+value);
+    if(!client())return toast('The catalogue is still connecting.');
+    try{
+      const {data,error}=await client().from('artist_directory').select('id').eq('display_name',String(value).trim()).limit(2);
+      if(error)throw error;
+      if(data?.length===1)return window.app.navigate('artist-'+data[0].id);
+      toast(data?.length?'Multiple contributors share this name. Choose one in Artists.':'No matching contributor profile found.');
+      window.app.navigate('artists');
+    }catch{toast('Could not load contributor profile.');}
+  }
+  window.ZRLibrary={parseRoute,shareUrl,share,refresh,choosePlaylist,openArtist};
   document.addEventListener('zr:ready',()=>setTimeout(start,0),{once:true});
 })();
