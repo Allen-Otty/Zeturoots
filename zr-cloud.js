@@ -282,7 +282,7 @@
     document.dispatchEvent(new Event('zr:ready'));
     sb.auth.getSession().then(({ data }) => { user = data.session ? data.session.user : null; mount(); if (window.app && window.app.syncSupabaseUser) window.app.syncSupabaseUser(user); });
     sb.auth.onAuthStateChange((event, s) => { user = s ? s.user : null; document.dispatchEvent(new Event('zr:auth')); if (window.app && window.app.syncSupabaseUser) setTimeout(() => window.app.syncSupabaseUser(user), 0); if (event === 'PASSWORD_RECOVERY' && window.app && window.app.handlePasswordRecovery) setTimeout(() => window.app.handlePasswordRecovery(), 0); if ($('zr-auth')) { renderAuth(); loadPlaylists(); loadStats(); } });
-    if (window.app && app.navigate) { const n = app.navigate.bind(app); app.navigate = (v) => { n(v); if (v === 'studio') setTimeout(mount, 0); }; }
+    if (window.app && app.navigate) { const n = app.navigate.bind(app); app.navigate = (v, ...args) => { const result=n(v, ...args); if (v === 'studio') setTimeout(mount, 0); return result; }; }
   }
 
   const s = document.createElement('script');

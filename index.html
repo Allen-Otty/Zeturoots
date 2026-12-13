@@ -7,6 +7,14 @@
   <meta name="color-scheme" content="light"/>
   <meta name="description" content="ZetuRoots - Kenya's Premier Mobile-First Music & Culture Streaming Platform"/>
   <title>ZetuRoots - Kenyan Music & Culture</title>
+  <link rel="canonical" href="https://www.zeturoots.com/"/>
+  <meta property="og:type" content="website"/>
+  <meta property="og:site_name" content="ZetuRoots"/>
+  <meta property="og:title" content="ZetuRoots — Kenyan Music &amp; Culture"/>
+  <meta property="og:description" content="Discover Kenyan music, artists, playlists and culture."/>
+  <meta property="og:url" content="https://www.zeturoots.com/"/>
+  <meta property="og:image" content="https://www.zeturoots.com/icons/icon-512.png"/>
+  <meta name="twitter:card" content="summary"/>
   
   <!-- PWA Web App Manifest -->
   <link rel="manifest" href="manifest.webmanifest"/>
@@ -87,7 +95,7 @@
           <span class="material-symbols-outlined text-secondary-green text-xl">category</span> Genres & Moods
         </a>
         <a class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-surface-card text-ink cursor-pointer" onclick="app.navigate('playlists'); document.getElementById('side-nav-drawer').classList.remove('open'); document.getElementById('side-nav-backdrop').classList.remove('open');">
-          <span class="material-symbols-outlined text-amber-600 text-xl">queue_music</span> Curated Playlists
+          <span class="material-symbols-outlined text-amber-600 text-xl">queue_music</span> Your playlists &amp; community playlists
         </a>
         <a class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-surface-card text-ink cursor-pointer" onclick="app.navigate('liked-songs'); document.getElementById('side-nav-drawer').classList.remove('open'); document.getElementById('side-nav-backdrop').classList.remove('open');">
           <span class="material-symbols-outlined text-rose-500 text-xl">favorite</span> Liked Songs
@@ -354,6 +362,7 @@
       <main class="flex-1 w-full max-w-7xl mx-auto px-3 sm:px-4 md:px-6 lg:px-8 pt-4 content-safe-bottom">
 
         <!-- ── VIEW 1: HOME (Matching User Wireframe Sketch) ──────────────── -->
+        <section id="view-shared-detail" class="app-view hidden space-y-4"><button type="button" onclick="app.goBack()" class="px-3 py-2 rounded-xl border border-surface-border text-sm text-ink">Back</button><div id="zr-shared-content" class="space-y-3" aria-live="polite"><p>Loading published content…</p></div></section>
         <section id="view-home" class="app-view">
           <!-- 8-Pill Quick Filter Hub from User Wireframe Sketch -->
           <div class="mb-5 mt-1">
@@ -1582,7 +1591,7 @@
               </div>
               <h2 class="font-display font-black text-2xl sm:text-3xl text-ink tracking-tight">Curated Playlists</h2>
               <p class="text-xs sm:text-sm text-text-muted mt-1 max-w-xl">
-                Editorial and street-curated playlists crafted for matatu commutes, club nights, cultural ceremonies, and late-night listening across the 254.
+                Create private collections, discover public playlists and save published music.
               </p>
             </div>
           </div>
@@ -1631,14 +1640,8 @@
                 <h1 class="font-display font-black text-3xl sm:text-4xl text-ink mt-1">Liked Songs</h1>
                 <p id="liked-songs-subtitle" class="text-xs text-text-muted font-mono mt-1">0 tracks • Your saved favorites</p>
                 <div class="flex items-center justify-center sm:justify-start gap-3 mt-4">
-                  <button onclick="app.playAllLikedSongs()" class="px-5 py-2.5 rounded-full bg-rose-500 hover:bg-rose-400 text-ink font-display font-bold text-xs uppercase flex items-center gap-2 active:scale-95 shadow-lg shadow-rose-900/40 transition-transform">
-                    <span class="material-symbols-outlined text-lg">play_arrow</span>
-                    <span>Play All</span>
-                  </button>
-                  <button onclick="app.shuffleLikedSongs()" class="px-4 py-2.5 rounded-full bg-surface-card hover:bg-surface-border text-ink border border-surface-border font-display font-bold text-xs uppercase flex items-center gap-1.5 active:scale-95 transition-all">
-                    <span class="material-symbols-outlined text-base">shuffle</span>
-                    <span>Shuffle</span>
-                  </button>
+                  
+                  
                 </div>
               </div>
             </div>
@@ -1803,7 +1806,7 @@
                   <span>My Personal Collection</span>
                 </div>
                 <h2 class="font-display font-black text-2xl sm:text-3xl text-ink tracking-tight">Your Music Library</h2>
-                <p class="text-xs sm:text-sm text-text-muted mt-1">All your saved favorites, editorial playlists, and event passes in one place.</p>
+                <p class="text-xs sm:text-sm text-text-muted mt-1">Create private music collections and discover community playlists.</p>
               </div>
             </div>
           </div>
@@ -4661,6 +4664,7 @@
   <div id="app-toast" class="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 bg-surface-container border border-primary-gold/50 text-ink text-xs px-4 py-2 rounded-full shadow-2xl transition-all duration-300 transform translate-y-24 opacity-0 pointer-events-none whitespace-nowrap"></div>
 
   <!-- App Core Scripts -->
+  <script src="zr-library.js"></script>
   <script src="app.js"></script>
   <script src="zr-cloud.js"></script>
   <script src="zr-social.js"></script>

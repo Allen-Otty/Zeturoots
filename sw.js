@@ -1,5 +1,5 @@
 // ZetuRoots PWA Service Worker v1.16.0
-const CACHE_NAME = 'zeturoots-v1.16.0';
+const CACHE_NAME = 'zeturoots-v1.17.0';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -12,6 +12,7 @@ const STATIC_ASSETS = [
   './zr-wallet.js',
   './zr-admin.js',
   './zr-browse.js',
+  './zr-library.js',
   './manifest.webmanifest',
   './assets/logo.png',
   './icons/icon-192.png',

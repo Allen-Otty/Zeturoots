@@ -816,8 +816,9 @@ class ZetuRootsApp {
     // Hash Routing
     window.addEventListener('hashchange', () => {
       const hash = window.location.hash.replace('#', '') || 'home';
-      this.navigate(hash);
+      this.navigate(hash, {replace:true});
     });
+    window.addEventListener('popstate', () => { const hash = window.location.hash.slice(1) || 'home'; if (this.routeInfo?.route !== hash) this.navigate(hash, {replace:true}); });
 
     // Mini Player Click -> Open Full Player Sheet (ignore controls and waveform)
     const miniPlayer = document.getElementById('mini-player');
@@ -953,23 +954,26 @@ class ZetuRootsApp {
     });
   }
 
-  navigate(viewName) {
-    if (this.currentView && this.currentView !== 'artist-profile') {
-      this.previousView = this.currentView;
-    }
+  navigate(viewName, options = {}) {
+    const info = window.ZRLibrary.parseRoute(viewName, v => !!document.getElementById('view-' + v));
+    const old = this.routeInfo;
+    if (old && old.route !== info.route) this.previousView = old.route;
+    this.routeInfo = info;
+    viewName = info.view;
     this.currentView = viewName;
     document.querySelectorAll('.app-view').forEach(view => view.classList.add('hidden'));
     
-    const targetView = document.getElementById(`view-${viewName}`);
+    const targetView = document.getElementById(`view-${viewName}`) || document.getElementById('view-home');
     if (targetView) {
       targetView.classList.remove('hidden');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
     // Sync URL hash
-    if (window.location.hash.replace('#', '') !== viewName) {
+    if (!info.auth && window.location.hash.slice(1) !== info.route) {
       try {
-        history.replaceState(null, '', `#${viewName}`);
+        const method = options.replace || !old || info.route !== String(arguments[0]).replace(/^#/, '') ? 'replaceState' : 'pushState';
+        history[method](null, '', '#' + info.route);
       } catch (e) {}
     }
 
@@ -1020,14 +1024,13 @@ class ZetuRootsApp {
     if (viewName === 'label-hub') this.loadRecordLabels();
     if (viewName === 'artists') this.loadArtists();
     if (viewName === 'genres') this.loadGenres();
-    if (viewName === 'playlists') this.loadPlaylists();
-    if (viewName === 'liked-songs') this.renderLikedSongsView();
+    // Personal library views are rendered by ZRLibrary, not legacy API endpoints.
     if (viewName === 'channels') {
       this.loadPodcasts();
       this.loadDjMixtapes();
       this.loadRecordLabels();
     }
-    if (viewName === 'library') this.renderLibraryView();
+    window.ZRLibrary.refresh();
     if (viewName === 'genre-radio') this.renderGenreRadioView();
     if (viewName === 'search') this.initFullscreenSearch();
     if (viewName === 'settings') this.renderSettingsView();
@@ -1144,7 +1147,7 @@ class ZetuRootsApp {
 
     // Set initial view from hash
     const initialHash = window.location.hash.replace('#', '') || 'home';
-    this.navigate(initialHash);
+    this.navigate(initialHash, {replace:true});
   }
 
   renderHomeToppers() {
@@ -2579,18 +2582,7 @@ class ZetuRootsApp {
 
   shareTrack(id) {
     const track = this.tracks.find(t => t.id === id);
-    if (!track) return;
-
-    if (navigator.share) {
-      navigator.share({
-        title: `${track.title} - ${track.artist}`,
-        text: `Stream "${track.title}" on ZetuRoots Kenya's Music Platform!`,
-        url: window.location.href
-      }).catch(() => {});
-    } else {
-      navigator.clipboard.writeText(`${window.location.origin}/#track-${track.id}`);
-      this.showToast(`Track link copied to clipboard! 🇰🇪`);
-    }
+    return window.ZRLibrary.share('track', id, track?.title);
   }
 
   selectFilter(filterName) {

@@ -60,14 +60,7 @@
       const list = all.filter((a) => (a.display_name || '').toLowerCase().includes(q));
       c.innerHTML = list.length ? list.map((a) => `<button data-a="${esc(a.id)}" data-n="${esc(a.display_name)}" class="surface-card rounded-2xl p-4 text-center border border-ink/10 hover:border-primary-gold/50"><span class="mx-auto mb-2 flex h-14 w-14 items-center justify-center rounded-full bg-primary-gold text-black font-display font-black text-xl">${esc((a.display_name || '?').slice(0, 1).toUpperCase())}</span><b class="block text-sm text-ink truncate">${esc(a.display_name)}</b><span class="block text-[11px] text-text-muted">${a.links} links · ${num(a.plays)} plays</span></button>`).join('') : empty('No artists yet. People who add links show up here.');
       const d = slot(c, 'zb-artist-detail');
-      c.querySelectorAll('[data-a]').forEach((b) => (b.onclick = async () => {
-        const list = await media((r) => r.eq('added_by', b.dataset.a));
-        d.innerHTML = `<div class="flex items-center justify-between"><h3 class="font-display font-black text-lg text-ink">${esc(b.dataset.n)}</h3><span class="flex gap-1.5"><button data-f class="rounded-full bg-ink/[0.07] px-3 py-1 text-xs font-semibold text-ink">Follow</button><button data-m class="rounded-full bg-ink/[0.07] px-3 py-1 text-xs font-semibold text-ink">💬 Message</button></span></div>` + rows(list); wire(d, list);
-        const u = Z.user();
-        $('[data-f]', d).onclick = async () => { if (!u) return Z.toast('Sign in first (Studio page).'); const { error } = await sb.from('follows').insert({ follower_id: u.id, followee_id: b.dataset.a }); Z.toast(error ? (error.code === '23505' ? 'Already following.' : error.message) : 'Following ✅'); };
-        $('[data-m]', d).onclick = () => (Z.startDm ? Z.startDm(b.dataset.a) : Z.toast('Chat is not ready yet.'));
-        d.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }));
+      c.querySelectorAll('[data-a]').forEach(b => { b.onclick = () => window.app.navigate('artist-' + b.dataset.a); });
     };
     paint('');
     const s = $('#artists-search-input'); if (s) s.oninput = () => paint(s.value.trim().toLowerCase());
