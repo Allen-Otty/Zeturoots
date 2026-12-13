@@ -112,7 +112,7 @@
   // into PostgREST's logical-filter grammar. Limit every request.
   function searchPattern(query) {
     const q = String(query || '').trim().slice(0, 100).replace(/\*/g, '').trim();
-    return q ? '%' + q.replace(/[\\%_]/g, '\\  const R = { home, toppers') + '%' : '';
+    return q ? '%' + q.replace(/[\\%_]/g, ch => '\\' + ch) + '%' : '';
   }
   async function searchCatalogue(client, query, category = 'all') {
     const pattern = searchPattern(query);
