@@ -910,9 +910,11 @@ class ZetuRootsApp {
     // Search Input listeners
     const searchInputs = document.querySelectorAll('.app-search-input');
     searchInputs.forEach(input => {
-      input.addEventListener('input', (e) => {
-        const query = e.target.value.trim();
-        this.filterBySearch(query);
+      input.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        this.navigate('search');
+        this.fillSearch(e.target.value.trim());
       });
     });
 

@@ -13,7 +13,9 @@
   const wire = (el, list) => el.querySelectorAll('[data-i]').forEach((b) => (b.onclick = () => Z.play(+b.dataset.i, list)));
   async function media(fn, limit) {
     let r = sb.from('media_items').select(COLS).eq('status', 'active'); if (fn) r = fn(r);
-    const { data } = await r.order('plays', { ascending: false }).limit(limit || 100); return data || [];
+    const { data, error } = await r.order('plays', { ascending: false }).limit(limit || 100);
+    if (error) throw error;
+    return data || [];
   }
   const slot = (anchor, id) => { let d = document.getElementById(id); if (!d) { d = document.createElement('div'); d.id = id; d.className = 'mt-6 space-y-2'; anchor.insertAdjacentElement('afterend', d); } return d; };
 
@@ -23,6 +25,12 @@
     const list = (await media(null, 10));
     c.innerHTML = list.length ? list.map((m, i) => `<div data-i="${i}" class="flex rounded-xl bg-ink/[0.04] cursor-pointer overflow-hidden"><div class="relative">${thumb(m, 'w-full h-full')}</div><div class="p-3 min-w-0 flex-1"><p class="text-sm text-ink truncate">${esc(m.title)}</p><p class="text-[11px] text-text-muted truncate">${esc(m.artist_name || '')}</p><p class="text-[10px] text-text-muted mt-1">${num(m.plays)} plays · ${esc(m.provider)}</p></div></div>`).join('') : empty(addHint);
     wire(c, list);
+    const featured = $('#home-toppers-container');
+    if (featured) {
+      const top = list.slice(0, 6);
+      featured.innerHTML = top.length ? top.map((m, i) => `<button data-i="${i}" class="surface-card rounded-xl overflow-hidden text-left">${thumb(m, 'w-full aspect-square')}<span class="block p-3"><b class="block text-sm text-ink truncate">${esc(m.title)}</b><span class="block text-xs text-text-muted truncate">${esc(m.artist_name)}</span><span class="block text-xs text-text-muted">${num(m.plays)} plays</span></span></button>`).join('') : empty(addHint);
+      wire(featured, top);
+    }
   }
   async function toppers() {
     const c = $('#toppers-list-container'); if (!c) return;
@@ -99,12 +107,93 @@
     }));
   }
 
+
+  // Search only published catalogue records. Separate filters avoid composing user input
+  // into PostgREST's logical-filter grammar. Limit every request.
+  function searchPattern(query) {
+    const q = String(query || '').trim().slice(0, 100).replace(/\*/g, '').trim();
+    return q ? '%' + q.replace(/[\\%_]/g, '\\  const R = { home, toppers') + '%' : '';
+  }
+  async function searchCatalogue(client, query, category = 'all') {
+    const pattern = searchPattern(query);
+    if (!pattern) return [];
+    const fields = category === 'artists' ? ['artist_name'] :
+      category === 'counties' ? ['county'] : ['title', 'artist_name', 'county'];
+    const requests = fields.map(field => {
+      let q = client.from('media_items').select(COLS).eq('status', 'active');
+      if (category === 'podcasts') q = q.eq('kind', 'episode');
+      if (category === 'tracks') q = q.eq('kind', 'track');
+      return q.ilike(field, pattern).order('plays', { ascending: false }).limit(30);
+    });
+    const batches = await Promise.all(requests);
+    const distinct = new Map();
+    for (const batch of batches) {
+      if (batch.error) throw batch.error;
+      for (const item of batch.data || []) distinct.set(item.id, item);
+    }
+    return [...distinct.values()].sort((a, b) => Number(b.plays || 0) - Number(a.plays || 0)).slice(0, 50);
+  }
+  function searchController(client, target, render, delay = 250) {
+    let sequence = 0, timer, category = 'all';
+    return {
+      setCategory(value) { category = ['all', 'tracks', 'artists', 'counties', 'podcasts'].includes(value) ? value : 'all'; },
+      run(query) {
+        const token = ++sequence;
+        clearTimeout(timer);
+        if (!searchPattern(query)) { render(target, 'idle', []); return; }
+        render(target, 'loading', []);
+        timer = setTimeout(async () => {
+          try {
+            const list = await searchCatalogue(client, query, category);
+            if (token === sequence) render(target, 'ready', list);
+          } catch (error) {
+            if (token === sequence) render(target, 'error', []);
+          }
+        }, delay);
+      }
+    };
+  }
+  function installSearch() {
+    const target = $('#fullscreen-search-results');
+    if (!target) return;
+    const controller = searchController(sb, target, (el, state, list) => {
+      el.setAttribute('aria-busy', state === 'loading' ? 'true' : 'false');
+      if (state === 'idle') el.innerHTML = empty('Search published music by title, artist or county.');
+      else if (state === 'loading') el.innerHTML = empty('Searching the catalogue…');
+      else if (state === 'error') {
+        el.innerHTML = empty('Search is temporarily unavailable. Please try again.') + '<button type="button" class="px-3 py-2 text-primary-gold" data-retry>Retry</button>';
+        $('[data-retry]', el).onclick = () => controller.run($('#fullscreen-search-input')?.value || '');
+      } else {
+        el.innerHTML = list.length ? rows(list) : empty('No matching published links. Try another title, artist or county.');
+        wire(el, list);
+      }
+    });
+    window.app.handleFullscreenSearch = query => controller.run(query);
+    window.app.setSearchCategory = cat => {
+      controller.setCategory(cat);
+      document.querySelectorAll('.search-cat-pill').forEach(button => {
+        const active = button.dataset.cat === cat;
+        button.classList.toggle('active', active);
+        button.classList.toggle('bg-primary-gold', active);
+        button.classList.toggle('text-black', active);
+        button.classList.toggle('bg-surface', !active);
+        button.classList.toggle('text-text-muted', !active);
+        button.setAttribute('aria-pressed', String(active));
+      });
+      controller.run($('#fullscreen-search-input')?.value || '');
+    };
+  }
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = { searchPattern, searchCatalogue, searchController };
+    return;
+  }
+
   const R = { home, toppers, genres, artists, 'dj-hub': mixtapes, podcasts, 'label-hub': labels };
   function start() {
-    Z = window.ZR; sb = Z.sb(); const go = window.app.navigate.bind(window.app);
+    Z = window.ZR; sb = Z.sb(); installSearch(); const go = window.app.navigate.bind(window.app);
     const run = (v) => R[v]().then(() => window.zrLoadOk && window.zrLoadOk(v)).catch(() => window.zrLoadError && window.zrLoadError(v, () => run(v)));
     window.app.navigate = function (v) { const r = go.apply(null, arguments); if (R[v]) setTimeout(() => run(v), 150); return r; };
-    setTimeout(() => run('home'), 400);
+    setTimeout(() => { run('home'); if (window.app.currentView === 'search') window.app.handleFullscreenSearch($('#fullscreen-search-input')?.value || ''); else if (window.app.currentView !== 'home' && R[window.app.currentView]) run(window.app.currentView); }, 400);
   }
   if (window.ZR) start(); else document.addEventListener('zr:ready', start);
 })();
