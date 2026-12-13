@@ -309,6 +309,7 @@ class AudioEngine {
   }
 
   play(index = null) {
+    if (!this.queue.length) { window.app?.showToast('Choose a published track to start listening.'); return; }
     if (index !== null) {
       this.currentIndex = (index + this.queue.length) % this.queue.length;
       this.currentTime = 0;
@@ -445,7 +446,13 @@ class AudioEngine {
 
   updatePlayerUI() {
     const track = this.getCurrentTrack();
-    if (!track) return;
+    if (!track) {
+      const title = document.getElementById('mini-player-title');
+      const artist = document.getElementById('mini-player-artist');
+      if (title) title.textContent = 'Choose a track';
+      if (artist) artist.textContent = 'Browse published music';
+      return;
+    }
 
     // Mini Player elements (Mobile & Shared)
     const miniThumbnail = document.getElementById('mini-player-thumb');
@@ -558,7 +565,7 @@ class ZetuRootsApp {
     this.selectedDialect = 'All';
     this.currentView = 'home';
     this.pwaInstallPrompt = null;
-    this.currentUser = this.loadLocalStore('zr_auth_user', null);
+    this.currentUser = null;
     this.selectedRole = 'fan';
 
     // Studio & Upload State
@@ -593,9 +600,10 @@ class ZetuRootsApp {
     this.fetchCountiesStats();
     this.fetchAds();
     this.fetchAdAnalytics();
-    this.render();
   }
 
+  // Render after the global app is assigned, so optional modules cannot prevent
+  // all inline navigation and click handlers from finding the app instance.
   // ─── UNIFIED API CLIENT & FETCH CONNECTORS ─────────────────────────────────
 
   async apiRequest(path, method = 'GET', body = null) {
@@ -904,6 +912,7 @@ class ZetuRootsApp {
     if (tipArtistBtn) {
       tipArtistBtn.addEventListener('click', () => {
         const track = this.audio.getCurrentTrack();
+        if (!track) return this.showToast('Choose a published track first.');
         this.openMpesaModal(`Tip ${track.artist}`, 100);
       });
     }
@@ -955,7 +964,9 @@ class ZetuRootsApp {
   }
 
   navigate(viewName, options = {}) {
-    const info = window.ZRLibrary.parseRoute(viewName, v => !!document.getElementById('view-' + v));
+    const exists = v => !!document.getElementById('view-' + v);
+    const info = window.ZRLibrary?.parseRoute(viewName, exists) ||
+      {view: exists(viewName) ? viewName : 'home', route: exists(viewName) ? viewName : 'home'};
     const old = this.routeInfo;
     if (old && old.route !== info.route) this.previousView = old.route;
     this.routeInfo = info;
@@ -1030,7 +1041,7 @@ class ZetuRootsApp {
       this.loadDjMixtapes();
       this.loadRecordLabels();
     }
-    window.ZRLibrary.refresh();
+    window.ZRLibrary?.refresh();
     if (viewName === 'genre-radio') this.renderGenreRadioView();
     if (viewName === 'search') this.initFullscreenSearch();
     if (viewName === 'settings') this.renderSettingsView();
@@ -1305,60 +1316,14 @@ class ZetuRootsApp {
   }
 
   renderTopPodium(trackList = null) {
-    const list = trackList || this.currentToppersList || this.tracks;
-    const p1 = list[0] || this.tracks[0];
-    const p2 = list[1] || this.tracks[1];
-    const p3 = list[2] || this.tracks[2];
-
-    const podiumContainer = document.getElementById('leaderboard-podium');
-    if (!podiumContainer) return;
-
-    podiumContainer.innerHTML = `
-      <div class="flex items-end justify-center gap-2 md:gap-6 pt-10 pb-4">
-        <!-- Rank 2: Silver -->
-        <div class="flex flex-col items-center w-1/3 max-w-[110px] cursor-pointer" onclick="app.playTrackById(${p2.id})">
-          <div class="relative mb-2">
-            <img loading="lazy" decoding="async" src="${p2.img}" class="w-16 h-16 rounded-full object-cover border-2 border-silver shadow-lg"/>
-            <span class="absolute -bottom-1 -right-1 w-6 h-6 rounded-full badge-silver font-bold text-xs flex items-center justify-center">2</span>
-          </div>
-          <p class="font-display font-bold text-xs text-ink text-center truncate w-full">${p2.artist}</p>
-          <span class="text-[10px] text-silver font-mono">${p2.plays || '1.8M'}</span>
-          <div class="w-full h-20 bg-surface-card border-t-2 border-silver rounded-t-lg mt-2 flex items-center justify-center">
-            <span class="text-xs font-mono text-silver">SILVER</span>
-          </div>
-        </div>
-
-        <!-- Rank 1: Gold -->
-        <div class="flex flex-col items-center w-1/3 max-w-[130px] cursor-pointer -translate-y-4" onclick="app.playTrackById(${p1.id})">
-          <div class="relative mb-2">
-            <div class="absolute -top-5 left-1/2 -translate-x-1/2 text-primary-gold">
-              <span class="material-symbols-outlined text-2xl">crown</span>
-            </div>
-            <img loading="lazy" decoding="async" src="${p1.img}" class="w-20 h-20 rounded-full object-cover border-4 border-primary-gold glow-gold shadow-2xl"/>
-            <span class="absolute -bottom-1 -right-1 w-7 h-7 rounded-full badge-gold font-bold text-sm flex items-center justify-center">1</span>
-          </div>
-          <p class="font-display font-bold text-sm text-primary-gold text-center truncate w-full">${p1.artist}</p>
-          <span class="text-[11px] text-secondary-green font-mono">${p1.plays || '2.8M'}</span>
-          <div class="w-full h-28 bg-surface-container border-t-4 border-primary-gold rounded-t-lg mt-2 flex flex-col items-center justify-center glow-gold">
-            <span class="text-xs font-black text-primary-gold">#1 TOPPER</span>
-            <span class="text-[9px] text-text-muted">${p1.county || 'Nairobi City'}</span>
-          </div>
-        </div>
-
-        <!-- Rank 3: Bronze -->
-        <div class="flex flex-col items-center w-1/3 max-w-[110px] cursor-pointer" onclick="app.playTrackById(${p3.id})">
-          <div class="relative mb-2">
-            <img loading="lazy" decoding="async" src="${p3.img}" class="w-16 h-16 rounded-full object-cover border-2 border-bronze shadow-lg"/>
-            <span class="absolute -bottom-1 -right-1 w-6 h-6 rounded-full badge-bronze font-bold text-xs flex items-center justify-center">3</span>
-          </div>
-          <p class="font-display font-bold text-xs text-ink text-center truncate w-full">${p3.artist}</p>
-          <span class="text-[10px] text-bronze font-mono">${p3.plays || '1.4M'}</span>
-          <div class="w-full h-16 bg-surface-card border-t-2 border-bronze rounded-t-lg mt-2 flex items-center justify-center">
-            <span class="text-xs font-mono text-bronze">BRONZE</span>
-          </div>
-        </div>
-      </div>
-    `;
+    const container = document.getElementById('leaderboard-podium');
+    if (!container) return;
+    // The database catalogue starts empty. No fictional tracks or ranks.
+    container.replaceChildren();
+    const message = document.createElement('p');
+    message.className = 'p-3 text-sm text-text-muted';
+    message.textContent = 'Published tracks will appear in the Top 100 list below.';
+    container.append(message);
   }
 
   renderToppersLeaderboard(customList = null) {
@@ -5569,3 +5534,9 @@ class ZetuRootsApp {
 
 // Instantiate global app
 window.app = new ZetuRootsApp();
+try {
+  window.app.render();
+} catch (error) {
+  console.error('[ZetuRoots] Initial render failed', error);
+  window.zrLoadError?.('home', () => window.app.render());
+}

@@ -18,3 +18,12 @@ jobs:
         working-directory: tests
       - run: npm run test:hardening
         working-directory: tests
+      - name: Install browser test dependencies
+        working-directory: tests
+        run: npm install --no-audit --no-fund
+      - name: Install Chromium
+        working-directory: tests
+        run: npx playwright install --with-deps chromium
+      - name: Mobile navigation smoke test
+        working-directory: tests
+        run: node mobile-navigation.test.cjs
