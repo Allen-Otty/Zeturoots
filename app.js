@@ -641,6 +641,32 @@ class ZetuRootsApp {
     this.currentUser={id:authUser.id,fullname:profile&&profile.display_name||meta.display_name||(authUser.email||'').split('@')[0]||'ZetuRoots member',email:authUser.email||'',phone:meta.phone||'',county:profile&&profile.county||meta.county||'',role:dbRole,databaseRole:dbRole,requestedRole:requested,stageName:meta.stage_name||'',djName:meta.dj_name||'',labelName:meta.label_name||'',orgName:meta.organizer_name||'',genre:meta.genre||'',dialect:meta.dialect||'',avatar:profile&&profile.avatar_url||'',verified:false};
     this.updateAuthUI();return this.currentUser;
   }
+  authEmailError(error) {
+    if (error?.code === 'over_email_send_rate_limit' || /email rate limit exceeded/i.test(error?.message || '')) {
+      return 'Our email service has reached its sending limit. Please try again later. If you already have an account, sign in instead.';
+    }
+    if (error?.code === 'email_address_not_authorized') {
+      return 'Registration email delivery is not available for this address yet. Please contact ZetuRoots support.';
+    }
+    if (error?.status === 429) return 'Too many requests. Please try again later.';
+    return error?.message || 'Sign-up could not be completed. Please try again.';
+  }
+  async submitSignupForm(event, prefix, onError, closeModal) {
+    if (event?.preventDefault) event.preventDefault();
+    if (this.signupPending) return;
+    this.signupPending = true;
+    const form = event?.currentTarget;
+    const button = form?.querySelector('button[type="submit"]');
+    const oldLabel = button?.innerHTML;
+    if (button) { button.disabled = true; button.textContent = 'Creating account…'; }
+    form?.setAttribute('aria-busy', 'true');
+    try { return await this.createSupabaseAccount(prefix, onError, closeModal); }
+    finally {
+      this.signupPending = false;
+      if (button) { button.disabled = false; button.innerHTML = oldLabel; }
+      form?.removeAttribute('aria-busy');
+    }
+  }
   async createSupabaseAccount(prefix,onError,closeModal){
     const f=n=>document.getElementById(prefix+n),name=f('fullname')?.value.trim(),email=f('email')?.value.trim().toLowerCase(),phoneValue=f('phone')?.value.trim(),phone=this.normalizeKenyanPhone(phoneValue),county=f('county')?.value||'',password=f('password')?.value,role=f('role-input')?.value||'fan';
     if(!name||!email||!phoneValue||!password)return onError('Please enter your name, email, phone number and password.');
@@ -658,7 +684,7 @@ class ZetuRootsApp {
       if(data&&data.session&&data.user){await this.syncSupabaseUser(data.user);if(closeModal)this.closeSignupModal();this.showToast('Welcome to ZetuRoots, '+name+'. Your account is ready.');this.navigate('profile');}
       else{if(closeModal)this.closeSignupModal();this.navigate('login');this.showToast('If this address can be registered, a confirmation email will arrive. Confirm it before signing in.');}
       return true;
-    }catch(e){console.warn('[Auth] Sign-up failed:',e);onError(e.message||'Sign-up could not be completed.');return false;}
+    }catch(e){console.warn('[Auth] Sign-up failed:',e);onError(this.authEmailError(e));return false;}
   }
   async checkAuthSession(){
     try{localStorage.removeItem('zr_auth_token');localStorage.removeItem('zr_auth_user');}catch(e){}
@@ -1942,7 +1968,7 @@ class ZetuRootsApp {
     this.clearLoginError();
   }
 
-  async submitModalOtpRequest(){this.clearLoginError();const email=document.getElementById('modal-otp-phone')?.value.trim().toLowerCase(),box=document.getElementById('modal-otp-status'),msg=document.getElementById('modal-otp-status-msg'),btn=document.getElementById('modal-otp-send-btn');if(!email||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return this.showLoginError('Enter a valid email address.');const sb=this.getSupabaseClient();if(!sb)return this.showLoginError('Secure sign-in is still loading. Refresh and try again.');try{if(btn){btn.disabled=true;btn.textContent='Sending...';}const {error}=await sb.auth.signInWithOtp({email,options:{shouldCreateUser:false}});if(error)throw error;if(box)box.classList.remove('hidden');if(msg)msg.textContent='If this email belongs to an account, a one-time code will arrive shortly.';document.getElementById('modal-otp-code')?.focus();this.showToast('Check your email for the one-time sign-in code.');}catch(e){console.warn('[Auth] Email OTP request failed:',e);this.showLoginError(e.message||'Could not send the email code.');}finally{if(btn){btn.disabled=false;btn.textContent='Send Code';}}}
+  async submitModalOtpRequest(){this.clearLoginError();const email=document.getElementById('modal-otp-phone')?.value.trim().toLowerCase(),box=document.getElementById('modal-otp-status'),msg=document.getElementById('modal-otp-status-msg'),btn=document.getElementById('modal-otp-send-btn');if(!email||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return this.showLoginError('Enter a valid email address.');const sb=this.getSupabaseClient();if(!sb)return this.showLoginError('Secure sign-in is still loading. Refresh and try again.');try{if(btn){btn.disabled=true;btn.textContent='Sending...';}const {error}=await sb.auth.signInWithOtp({email,options:{shouldCreateUser:false}});if(error)throw error;if(box)box.classList.remove('hidden');if(msg)msg.textContent='If this email belongs to an account, a one-time code will arrive shortly.';document.getElementById('modal-otp-code')?.focus();this.showToast('Check your email for the one-time sign-in code.');}catch(e){console.warn('[Auth] Email OTP request failed:',e);this.showLoginError(this.authEmailError(e));}finally{if(btn){btn.disabled=false;btn.textContent='Send Code';}}}
 
   fillModalDemoOtp() {
     const codeInput = document.getElementById('modal-otp-code');
@@ -2006,7 +2032,7 @@ class ZetuRootsApp {
     }
   }
 
-  async submitModalForgotPasswordRequest(){this.clearForgotModalError();const email=document.getElementById('forgot-modal-identifier')?.value.trim().toLowerCase();if(!email||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return this.showForgotModalError('Enter the email address associated with your account.');const sb=this.getSupabaseClient();if(!sb)return this.showForgotModalError('Secure password recovery is still loading.');const btn=document.getElementById('forgot-modal-step1-btn');try{if(btn){btn.disabled=true;btn.textContent='Sending link...';}const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:window.location.origin});if(error)throw error;document.getElementById('forgot-modal-step-1')?.classList.add('hidden');document.getElementById('forgot-modal-step-2')?.classList.remove('hidden');this.updateModalStepBadges(2);const m=document.getElementById('forgot-modal-target-msg');if(m)m.textContent='If an account exists for this address, a reset link will arrive. Open it before setting your new password.';const c=document.getElementById('forgot-modal-code');if(c?.closest('div')?.parentElement)c.closest('div').parentElement.classList.add('hidden');this.showToast('Password recovery email requested. Check your inbox.');}catch(e){console.warn('[Auth] Password recovery failed:',e);this.showForgotModalError(e.message||'Could not request a password reset.');}finally{if(btn){btn.disabled=false;btn.textContent='Send Password Reset Link';}}}
+  async submitModalForgotPasswordRequest(){this.clearForgotModalError();const email=document.getElementById('forgot-modal-identifier')?.value.trim().toLowerCase();if(!email||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return this.showForgotModalError('Enter the email address associated with your account.');const sb=this.getSupabaseClient();if(!sb)return this.showForgotModalError('Secure password recovery is still loading.');const btn=document.getElementById('forgot-modal-step1-btn');try{if(btn){btn.disabled=true;btn.textContent='Sending link...';}const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:window.location.origin});if(error)throw error;document.getElementById('forgot-modal-step-1')?.classList.add('hidden');document.getElementById('forgot-modal-step-2')?.classList.remove('hidden');this.updateModalStepBadges(2);const m=document.getElementById('forgot-modal-target-msg');if(m)m.textContent='If an account exists for this address, a reset link will arrive. Open it before setting your new password.';const c=document.getElementById('forgot-modal-code');if(c?.closest('div')?.parentElement)c.closest('div').parentElement.classList.add('hidden');this.showToast('Password recovery email requested. Check your inbox.');}catch(e){console.warn('[Auth] Password recovery failed:',e);this.showForgotModalError(this.authEmailError(e));}finally{if(btn){btn.disabled=false;btn.textContent='Send Password Reset Link';}}}
 
   fillModalDemoResetCode() {
     const input = document.getElementById('forgot-modal-code');
@@ -2107,7 +2133,7 @@ class ZetuRootsApp {
     input.type = input.type === 'password' ? 'text' : 'password';
   }
 
-  async submitRegistration(e){if(e&&e.preventDefault)e.preventDefault();this.clearSignupError();await this.createSupabaseAccount('reg-',m=>this.showSignupError(m),true);}
+  async submitRegistration(e){this.clearSignupError();return this.submitSignupForm(e,'reg-',m=>this.showSignupError(m),true);}
 
   async submitLogin(e){if(e&&e.preventDefault)e.preventDefault();this.clearLoginError();const email=document.getElementById('login-identifier')?.value.trim().toLowerCase(),password=document.getElementById('login-password')?.value;if(!email||!password)return this.showLoginError('Enter your email address and password.');if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return this.showLoginError('Sign in with your registered email address.');const sb=this.getSupabaseClient();if(!sb)return this.showLoginError('Secure sign-in is still loading. Refresh and try again.');try{const {data,error}=await sb.auth.signInWithPassword({email,password});if(error)throw error;await this.syncSupabaseUser(data.user);this.closeLoginModal();this.showToast('Welcome back to ZetuRoots.');this.navigate('profile');}catch(e){console.warn('[Auth] Sign-in failed:',e);this.showLoginError(e.message||'Sign-in failed. Check your email and password.');}}
 
@@ -2241,7 +2267,7 @@ class ZetuRootsApp {
     if (box) box.classList.add('hidden');
   }
 
-  async requestPhoneOtp(){this.clearPageLoginError();const email=document.getElementById('page-login-otp-phone')?.value.trim().toLowerCase(),box=document.getElementById('page-login-otp-status'),msg=document.getElementById('page-login-otp-status-msg'),btn=document.getElementById('page-login-request-otp-btn');if(!email||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return this.showPageLoginError('Enter a valid email address.');const sb=this.getSupabaseClient();if(!sb)return this.showPageLoginError('Secure sign-in is still loading. Refresh and try again.');try{if(btn){btn.disabled=true;btn.textContent='Sending...';}const {error}=await sb.auth.signInWithOtp({email,options:{shouldCreateUser:false}});if(error)throw error;if(box)box.classList.remove('hidden');if(msg)msg.textContent='If this email belongs to an account, a one-time code will arrive shortly.';document.getElementById('page-login-otp-code')?.focus();this.showToast('Check your email for the one-time sign-in code.');}catch(e){console.warn('[Auth] Email OTP request failed:',e);this.showPageLoginError(e.message||'Could not send the email code.');}finally{if(btn){btn.disabled=false;btn.textContent='Send Code';}}}
+  async requestPhoneOtp(){this.clearPageLoginError();const email=document.getElementById('page-login-otp-phone')?.value.trim().toLowerCase(),box=document.getElementById('page-login-otp-status'),msg=document.getElementById('page-login-otp-status-msg'),btn=document.getElementById('page-login-request-otp-btn');if(!email||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return this.showPageLoginError('Enter a valid email address.');const sb=this.getSupabaseClient();if(!sb)return this.showPageLoginError('Secure sign-in is still loading. Refresh and try again.');try{if(btn){btn.disabled=true;btn.textContent='Sending...';}const {error}=await sb.auth.signInWithOtp({email,options:{shouldCreateUser:false}});if(error)throw error;if(box)box.classList.remove('hidden');if(msg)msg.textContent='If this email belongs to an account, a one-time code will arrive shortly.';document.getElementById('page-login-otp-code')?.focus();this.showToast('Check your email for the one-time sign-in code.');}catch(e){console.warn('[Auth] Email OTP request failed:',e);this.showPageLoginError(this.authEmailError(e));}finally{if(btn){btn.disabled=false;btn.textContent='Send Code';}}}
 
   fillDemoOtp() {
     const codeInput = document.getElementById('page-login-otp-code');
@@ -2357,7 +2383,7 @@ class ZetuRootsApp {
     }
   }
 
-  async submitPageRegistration(e){if(e&&e.preventDefault)e.preventDefault();this.clearPageSignupError();await this.createSupabaseAccount('page-reg-',m=>this.showPageSignupError(m),false);}
+  async submitPageRegistration(e){this.clearPageSignupError();return this.submitSignupForm(e,'page-reg-',m=>this.showPageSignupError(m),false);}
 
   goToPageResetStep(step) {
     this.clearPageResetError();
@@ -2407,7 +2433,7 @@ class ZetuRootsApp {
     if (box) box.classList.add('hidden');
   }
 
-  async submitPageForgotPassword(e){if(e&&e.preventDefault)e.preventDefault();this.clearPageResetError();const email=document.getElementById('page-reset-identifier')?.value.trim().toLowerCase();if(!email||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return this.showPageResetError('Enter the email address associated with your account.');const sb=this.getSupabaseClient();if(!sb)return this.showPageResetError('Secure password recovery is still loading.');const btn=document.getElementById('page-reset-step1-btn');try{if(btn){btn.disabled=true;btn.textContent='Sending link...';}const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:window.location.origin});if(error)throw error;this.goToPageResetStep(2);const m=document.getElementById('page-reset-target-msg');if(m)m.textContent='If an account exists for this address, a reset link will arrive. Open it before setting your new password.';const c=document.getElementById('page-reset-code');if(c?.closest('div')?.parentElement)c.closest('div').parentElement.classList.add('hidden');this.showToast('Password recovery email requested. Check your inbox.');}catch(e){console.warn('[Auth] Password recovery failed:',e);this.showPageResetError(e.message||'Could not request a password reset.');}finally{if(btn){btn.disabled=false;btn.textContent='Send Password Reset Link';}}}
+  async submitPageForgotPassword(e){if(e&&e.preventDefault)e.preventDefault();this.clearPageResetError();const email=document.getElementById('page-reset-identifier')?.value.trim().toLowerCase();if(!email||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return this.showPageResetError('Enter the email address associated with your account.');const sb=this.getSupabaseClient();if(!sb)return this.showPageResetError('Secure password recovery is still loading.');const btn=document.getElementById('page-reset-step1-btn');try{if(btn){btn.disabled=true;btn.textContent='Sending link...';}const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:window.location.origin});if(error)throw error;this.goToPageResetStep(2);const m=document.getElementById('page-reset-target-msg');if(m)m.textContent='If an account exists for this address, a reset link will arrive. Open it before setting your new password.';const c=document.getElementById('page-reset-code');if(c?.closest('div')?.parentElement)c.closest('div').parentElement.classList.add('hidden');this.showToast('Password recovery email requested. Check your inbox.');}catch(e){console.warn('[Auth] Password recovery failed:',e);this.showPageResetError(this.authEmailError(e));}finally{if(btn){btn.disabled=false;btn.textContent='Send Password Reset Link';}}}
 
   fillPageDemoResetCode() {
     const codeInput = document.getElementById('page-reset-code');

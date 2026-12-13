@@ -64,7 +64,13 @@ const mime = {'.html':'text/html','.js':'application/javascript','.css':'text/cs
     assert.equal(await page.locator('#login-modal').evaluate(e=>e.classList.contains('open')),true);
     await page.evaluate(()=>window.app.closeLoginModal());
     await page.evaluate(()=>{window.__playCalls=0;const a=window.app.audio;const old=a.togglePlay.bind(a);a.togglePlay=()=>{window.__playCalls++;return old();};});
-    await page.locator('#mini-player-play-btn').click();
+    // Fixed controls must be physically tappable without scrolling the document.
+    const playTarget=await page.locator('#mini-player-play-btn').evaluate(b=>{
+      const r=b.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;
+      return {x,y,hit:b.contains(document.elementFromPoint(x,y))};
+    });
+    assert.ok(playTarget.hit,'Player control obstructed: '+JSON.stringify(playTarget));
+    await page.touchscreen.tap(playTarget.x,playTarget.y);
     assert.equal(await page.evaluate(()=>window.__playCalls),1,'One tap must trigger exactly one playback action');
     assert.match(await page.locator('#app-toast').textContent(),/Choose a published track/);
     assert.equal(await page.evaluate(()=>window.app.audio.isPlaying),false);
