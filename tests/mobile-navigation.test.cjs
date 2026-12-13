@@ -32,13 +32,31 @@ const mime = {'.html':'text/html','.js':'application/javascript','.css':'text/cs
       await page.waitForFunction(v=>window.app.currentView===v,view);
       assert.equal(await page.locator('#view-'+view).evaluate(e=>e.classList.contains('hidden')),false);
     };
+    // Verify geometry AND browser hit-testing, not forced or scripted navigation.
+    for(const width of [320,390,430]){
+      await page.setViewportSize({width,height:844});
+      const geometry=await page.evaluate(()=>{
+        const nav=document.querySelector('.bottom-nav-bar'),player=document.getElementById('mini-player');
+        const n=nav.getBoundingClientRect(),p=player.getBoundingClientRect();
+        return {navTop:n.top,playerBottom:p.bottom,navBottom:n.bottom,viewport:innerHeight,
+          hits:[...nav.querySelectorAll('button')].map(b=>{const r=b.getBoundingClientRect();return b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));})};
+      });
+      assert.ok(geometry.playerBottom<=geometry.navTop+1,JSON.stringify(geometry));
+      assert.ok(Math.abs(geometry.navBottom-geometry.viewport)<=1,JSON.stringify(geometry));
+      assert.ok(geometry.hits.every(Boolean),JSON.stringify(geometry));
+      await go('explore');
+      await go('home');
+    }
+    await page.setViewportSize({width:390,height:844});
     await go('explore');
     await go('library');
     await go('home');
     await page.locator('#header-signin-btn').click();
     assert.equal(await page.locator('#login-modal').evaluate(e=>e.classList.contains('open')),true);
     await page.evaluate(()=>window.app.closeLoginModal());
+    await page.evaluate(()=>{window.__playCalls=0;const a=window.app.audio;const old=a.togglePlay.bind(a);a.togglePlay=()=>{window.__playCalls++;return old();};});
     await page.locator('#mini-player-play-btn').click();
+    assert.equal(await page.evaluate(()=>window.__playCalls),1,'One tap must trigger exactly one playback action');
     assert.match(await page.locator('#app-toast').textContent(),/Choose a published track/);
     assert.equal(await page.evaluate(()=>window.app.audio.isPlaying),false);
     await page.evaluate(()=>window.app.navigate('toppers'));
