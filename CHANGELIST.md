@@ -71,7 +71,7 @@
 ## Draft (branch feature/admin-console): admin console
 - Admin > Accounts tab: approve or reject artist applications, search people, change roles, suspend or reinstate, recent admin actions. Waiting count shows on the tab.
 - "Apply as an artist" form for signed-in fans (Studio card), `zr-apply.js`.
-- `supabase/migrations/20261220_admin_console.sql`: NOT YET APPLIED. Tables `artist_applications`, `admin_audit_log`; functions for apply, review, list users, role change, suspend, audit. Suspension sets `auth.users.banned_until` (blocks sign-in and refresh; an already-issued access token can last up to about an hour).
+- `supabase/migrations/20261220_admin_console.sql`: applied 2026-12-20 with owner approval; owner account set to admin. Tables `artist_applications`, `admin_audit_log`; functions for apply, review, list users, role change, suspend, audit. Suspension sets `auth.users.banned_until` (blocks sign-in and refresh; an already-issued access token can last up to about an hour).
 - Tests: `tests/admin-console.test.cjs` (18 checks, stubbed backend). Migration tested on a scratch local Postgres (re-runnable, admin-only access, RLS, self-protection, wildcard-safe search).
 - Until the migration is applied, the Accounts tab says the tools are not switched on and the apply form stays hidden.
 - The live database has no admin yet. Making an account admin is a separate, explicit step.

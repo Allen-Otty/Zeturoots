@@ -1,5 +1,5 @@
 -- ZetuRoots admin console: artist applications, user directory, roles, suspension, audit log.
--- STATUS: DRAFT for owner approval. Not applied. Independent of the Phase 1 draft (no verified_artist dependency).
+-- STATUS: APPLIED to project crnxvsejmnfgutvyiesx on 2026-12-20 with owner approval. Independent of the Phase 1 draft (no verified_artist dependency).
 -- Suspension uses auth.users.banned_until, so a suspended person cannot sign in or refresh a session.
 -- Existing access tokens can stay valid until they expire (about an hour).
 
