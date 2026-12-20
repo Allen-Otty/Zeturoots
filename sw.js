@@ -11,6 +11,7 @@ const STATIC_ASSETS = [
   './zr-social.js',
   './zr-wallet.js',
   './zr-admin.js',
+  './zr-apply.js',
   './zr-browse.js',
   './zr-library.js',
   './manifest.webmanifest',

@@ -1,4 +1,4 @@
-/* ZetuRoots admin page: overview, payouts, reports. Server-side rules enforce admin-only access. */
+/* ZetuRoots admin page: overview, accounts, catalogue, payouts, reports. Server-side rules enforce admin-only access. */
 (function () {
   const $ = (s, r) => (r || document).querySelector(s);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -76,10 +76,49 @@
     };
   }
 
+  // ── Accounts: approve artist applications, find people, change roles, suspend or reinstate. All rules are enforced by the database; every action is written to the audit log. ──
+  const ROLES = ['fan', 'artist', 'dj', 'organizer', 'admin'];
+  const safeLinks = (t) => String(t || '').split(/\s+/).filter(Boolean).slice(0, 6).map((u) => /^https:\/\/[^\s<>"']+$/i.test(u)
+    ? `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer nofollow" class="block truncate text-xs text-primary-gold underline">${esc(u)}</a>` : `<span class="block truncate text-xs text-text-muted">${esc(u)}</span>`).join('');
+  async function accounts(B, search) {
+    const [apps, users, log] = await Promise.all([
+      sb.from('artist_applications').select('id,user_id,stage_name,county,country,links,message,created_at').eq('status', 'pending').order('created_at').limit(50),
+      sb.rpc('admin_list_users', { p_search: search || null, p_limit: 30, p_offset: 0 }),
+      sb.rpc('admin_recent_actions', { p_limit: 8 }),
+    ]);
+    if (apps.error || users.error) { B.innerHTML = `<div class="surface-card rounded-2xl p-4 text-sm text-text-muted">Account tools are not switched on yet (${esc((apps.error || users.error).message)}).</div>`; return; }
+    const A = apps.data || [], U = users.data || [], L = log.data || [];
+    await nm(A.map((a) => a.user_id));
+    B.innerHTML = `
+      <p class="text-sm font-bold text-ink">Artist applications waiting (${A.length})</p>
+      ${A.length ? A.map((a) => `<div class="surface-card rounded-xl p-3"><div class="flex items-start justify-between gap-2"><div class="min-w-0">
+          <p class="text-sm font-semibold text-ink">${esc(a.stage_name)} <span class="text-[11px] font-normal text-text-muted">· ${esc(names[a.user_id])} · ${esc([a.county, a.country].filter(Boolean).join(', '))}</span></p>
+          <div class="mt-1">${safeLinks(a.links)}</div>${a.message ? `<p class="mt-1 text-xs text-ink">${esc(a.message)}</p>` : ''}<p class="text-[10px] text-text-muted">${when(a.created_at)}</p></div>
+          <div class="flex gap-1.5 shrink-0"><button data-apv="${a.id}" class="${GOLD}">Approve</button><button data-rjt="${a.id}" class="${PILL}">Reject</button></div></div></div>`).join('')
+        : '<div class="surface-card rounded-xl p-4 text-center text-sm text-text-muted">No applications waiting.</div>'}
+      <p class="pt-3 text-sm font-bold text-ink">People</p>
+      <form id="za-sf" class="flex gap-2"><input id="za-q" value="${esc(search || '')}" maxlength="60" placeholder="Search name or email" class="${FIELD}"/><button class="${GOLD}">Search</button></form>
+      ${U.length ? U.map((u) => { const self = u.id === me().id; return `<div class="surface-card rounded-xl p-3"><div class="flex flex-wrap items-center justify-between gap-2"><div class="min-w-0">
+          <p class="truncate text-sm font-semibold text-ink">${esc(u.display_name || 'User')}${self ? ' (you)' : ''} ${u.suspended ? '<span class="ml-1 rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-700">Suspended</span>' : ''}</p>
+          <p class="truncate text-[11px] text-text-muted">${esc(u.email || '')} · joined ${when(u.created_at)}</p></div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <select data-role="${u.id}" ${self ? 'disabled' : ''} class="rounded-full bg-white/70 border border-ink/10 px-2 py-1 text-xs text-ink">${ROLES.map((r) => `<option value="${r}" ${r === u.role ? 'selected' : ''}>${r}</option>`).join('')}</select>
+            ${self || u.role === 'admin' ? '' : `<button data-sus="${u.id}" data-to="${u.suspended ? '0' : '1'}" class="${u.suspended ? GOLD : PILL}">${u.suspended ? 'Reinstate' : 'Suspend'}</button>`}</div></div></div>`; }).join('')
+        : '<div class="surface-card rounded-xl p-4 text-center text-sm text-text-muted">No one matches.</div>'}
+      ${L.length ? `<p class="pt-3 text-sm font-bold text-ink">Recent admin actions</p><div class="surface-card rounded-xl p-3 space-y-1">${L.map((l) => `<p class="text-xs text-ink">${esc(l.admin_name || 'Admin')} · ${esc(String(l.action).replace(/_/g, ' '))}${l.target_name ? ' · ' + esc(l.target_name) : ''} <span class="text-text-muted">${when(l.created_at)}</span></p>`).join('')}</div>` : ''}`;
+    const run = async (fn, args, okMsg) => { const { error } = await sb.rpc(fn, args); toast(error ? error.message : okMsg); accounts(B, $('#za-q') ? $('#za-q').value.trim() : search); };
+    B.querySelectorAll('[data-apv]').forEach((b) => (b.onclick = () => { const n = window.prompt('Note to the applicant (optional):'); if (n !== null) run('review_artist_application', { p_id: b.dataset.apv, p_decision: 'approved', p_note: n.trim() || null }, 'Approved. They are now an artist.'); }));
+    B.querySelectorAll('[data-rjt]').forEach((b) => (b.onclick = () => { const n = window.prompt('Reason for rejecting (they will see this):'); if (n !== null) run('review_artist_application', { p_id: b.dataset.rjt, p_decision: 'rejected', p_note: n.trim() || null }, 'Rejected.'); }));
+    B.querySelectorAll('[data-role]').forEach((el) => (el.onchange = () => { if (window.confirm('Change this role to ' + el.value + '?')) run('admin_set_user_role', { p_user: el.dataset.role, p_role: el.value, p_note: null }, 'Role updated.'); else accounts(B, search); }));
+    B.querySelectorAll('[data-sus]').forEach((b) => (b.onclick = () => { const on = b.dataset.to === '1'; const n = window.prompt(on ? 'Reason for suspending (kept in the audit log):' : 'Note (optional):'); if (n !== null) run('admin_set_user_suspended', { p_user: b.dataset.sus, p_suspended: on, p_note: n.trim() || null }, on ? 'Suspended. They cannot sign in.' : 'Reinstated.'); }));
+    $('#za-sf').onsubmit = (e) => { e.preventDefault(); accounts(B, $('#za-q').value.trim()); };
+  }
+
   async function render() {
     const v = $('#view-admin');
     if (!isAdmin) { v.innerHTML = '<h2 class="font-display font-black text-2xl text-ink mb-3">Admin</h2><div class="surface-card rounded-2xl p-6 text-center text-sm text-text-muted">This page is for ZetuRoots admins.</div>'; return; }
-    v.innerHTML = `<div class="flex items-center justify-between mb-3"><h2 class="font-display font-black text-2xl text-ink">Admin</h2><div class="flex gap-1 rounded-full bg-ink/[0.04] p-0.5">${[['overview', 'Overview'], ['catalogue', 'Catalogue'], ['payouts', 'Payouts'], ['reports', 'Reports']].map(([k, l]) => `<button data-atab="${k}" class="rounded-full px-3 py-1 text-xs font-semibold ${k === tab ? 'bg-primary-gold text-black' : 'text-text-muted'}">${l}</button>`).join('')}</div></div><div id="za-body" class="space-y-2 max-w-3xl"></div>`;
+    const pend = ((await sb.from('artist_applications').select('id', { count: 'exact', head: true }).eq('status', 'pending')).count) || 0;
+    v.innerHTML = `<div class="flex items-center justify-between mb-3"><h2 class="font-display font-black text-2xl text-ink">Admin</h2><div class="flex max-w-[72%] gap-1 overflow-x-auto rounded-full bg-ink/[0.04] p-0.5">${[['overview', 'Overview'], ['accounts', 'Accounts' + (pend ? ' (' + pend + ')' : '')], ['catalogue', 'Catalogue'], ['payouts', 'Payouts'], ['reports', 'Reports']].map(([k, l]) => `<button data-atab="${k}" class="shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold ${k === tab ? 'bg-primary-gold text-black' : 'text-text-muted'}">${l}</button>`).join('')}</div></div><div id="za-body" class="space-y-2 max-w-3xl"></div>`;
     v.querySelectorAll('[data-atab]').forEach((b) => (b.onclick = () => { tab = b.dataset.atab; render(); }));
     const B = $('#za-body');
     if (tab === 'overview') {
@@ -87,6 +126,8 @@
       B.className = 'grid grid-cols-2 sm:grid-cols-4 gap-3 max-w-3xl';
       B.innerHTML = stat('Users', num(data.users)) + stat('Links', num(data.links)) + stat('Plays', num(data.plays)) + stat('Open reports', num(data.open_reports)) +
         stat('Payouts waiting', num(data.pending_cashouts)) + stat('Waiting (KES)', num(data.pending_kes)) + stat('Coins in wallets', num(data.coins_in_wallets)) + stat('Earned, unpaid', num(data.earned_unpaid));
+    } else if (tab === 'accounts') {
+      B.className = 'space-y-2 max-w-3xl'; await accounts(B);
     } else if (tab === 'catalogue') {
       B.className = 'space-y-2 max-w-3xl'; await catalogue(B);
     } else if (tab === 'payouts') {
